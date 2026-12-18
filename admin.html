@@ -203,13 +203,13 @@ function csv(){const q=v=>`"${String(v??"").replace(/"/g,'""')}"`,L=[["Pedido","
 /* ---------- configurações ---------- */
 function vCfg(){$("#view").innerHTML=`<h2>Configurações</h2><div class="card"><h3 style="font-size:1.3rem">Contato e pagamento</h3>
   <label>WhatsApp (DDI+DDD+número)<input id="cw" value="${esc(C.w)}" placeholder="5542999999999"></label><label>Link do Instagram<input id="ci" value="${esc(C.i)}"></label>
-  <label>Chave Pix<input id="cp" value="${esc(C.pix)}"></label></div>
+  <label>Chave Pix (CPF, e-mail, +5542999999999 ou chave aleatória)<input id="cp" value="${esc(C.pix)}"></label><div class="row"><label>Nome no Pix (até 25 letras)<input id="cpn" maxlength="25" value="${esc((C.cfg||{}).pix_nome)}"></label><label>Cidade (até 15 letras)<input id="cpc" maxlength="15" value="${esc((C.cfg||{}).pix_cidade)}"></label></div></div>
   <div class="card"><h3 style="font-size:1.3rem">Frete</h3><label>Motoboy (R$)<input id="c1" type="number" min="0" step="0.01" value="${C.f1??""}"></label>
   <label>Frete grátis acima de (R$, vazio = nunca)<input id="c3" type="number" min="0" step="0.01" value="${C.f3??""}"></label>
   <div class="acts"><button class="btn" data-a="scfg">Salvar configurações</button></div></div>
   <div class="card"><h3 style="font-size:1.3rem">Trocar senha</h3><label>Nova senha (mínimo 6 caracteres)<input id="cs" type="password" autocomplete="new-password"></label><div class="acts"><button class="btn alt" data-a="senha">Trocar senha</button></div></div>`}
 async function scfg(){const n=v=>v===""?null:Number(v),r=await sb.from("store_config").upsert({id:1,w:$("#cw").value.trim(),i:$("#ci").value.trim(),pix:$("#cp").value.trim(),f1:n($("#c1").value),f3:n($("#c3").value)});
-  if(r.error)return toast("Não foi possível salvar.");await load();toast("Configurações salvas.")}
+  if(r.error)return toast("Não foi possível salvar.");if(!await gravar({pix_nome:$("#cpn").value.trim(),pix_cidade:$("#cpc").value.trim()}))return;await load();toast("Configurações salvas.")}
 async function senha(){const s=$("#cs").value;if(s.length<6)return toast("Use pelo menos 6 caracteres.");const r=await sb.auth.updateUser({password:s});toast(r.error?"Não foi possível trocar.":"Senha alterada.");$("#cs").value=""}
 
 /* ---------- categorias e aparência ---------- */
