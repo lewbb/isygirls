@@ -138,14 +138,14 @@ function vProd(){const cats=["Todas",...new Set(P.map(p=>p.c))],l=P.filter(p=>FC
   <div class="ac"><button class="btn alt sm" data-a="edit" data-id="${p.id}">Editar</button><button class="btn alt sm" data-a="dup" data-id="${p.id}">Duplicar</button><button class="btn alt sm" data-a="del" data-id="${p.id}">Excluir</button></div></div></div>`).join("")||'<p class="empty">Nenhum produto.</p>'}</div>`}
 function edit(id){E=id?P.find(x=>x.id===id):{n:"",c:"",p:"",d:"",v:["Preto","Branco","Cinza"],t:"",a:1,img:"",s:null};
   openM(`<div class="mh"><h3>${id?"Editar produto":"Novo produto"}</h3><button data-a="x" aria-label="Fechar">×</button></div><div class="mb">
-  <label>Nome<input id="en" value="${esc(E.n)}"></label><div class="row"><label>Categoria<select id="ec">${[...new Set([...cats(),E.c].filter(Boolean))].map(c=>`<option ${c===E.c?"selected":""}>${esc(c)}</option>`).join("")}</select></label><label>Preço (R$)<input id="ep" type="number" step="0.01" min="0" value="${esc(E.p)}"></label></div>
+  <label>Nome<input id="en" value="${esc(E.n)}"></label><div class="row"><label>Categoria<select id="ec">${[...new Set([...cats(),E.c].filter(Boolean))].map(c=>`<option ${c===E.c?"selected":""}>${esc(c)}</option>`).join("")}</select></label><label>Preço (R$)<input id="ep" type="number" step="0.01" min="0" value="${esc(E.p)}"></label></div><div class="row"><label>Preço antigo (opcional, mostra % OFF)<input id="eo" type="number" step="0.01" min="0" value="${esc(E.o||"")}"></label><label>Tamanhos (ex.: P, M, G)<input id="ez" value="${esc(E.z||"")}"></label></div>
   <label>Descrição<textarea id="ed">${esc(E.d)}</textarea></label><label>Cores, separadas por vírgula<input id="ev" value="${esc((E.v||[]).join(", "))}"></label>
   <div class="row"><label>Selo (opcional)<select id="et">${["","Novo","Mais vendido","Última peça"].map(o=>`<option value="${o}" ${E.t===o?"selected":""}>${o||"Nenhum"}</option>`).join("")}</select></label><label>Estoque (vazio = sem controle)<input id="es" type="number" min="0" value="${E.s==null?"":E.s}"></label></div>
   <label>Visível na loja<select id="ea"><option value="1" ${E.a!==0?"selected":""}>Sim</option><option value="0" ${E.a===0?"selected":""}>Não</option></select></label>
   <label>Foto<input id="ef" type="file" accept="image/*"></label>${E.img?`<img class="zm" data-zoom src="${esc(E.img)}" alt="" style="width:90px;border-radius:10px;margin-top:8px">`:""}
   <div class="acts"><button class="btn" data-a="salvar" id="sv">Salvar</button><button class="btn alt" data-a="x">Cancelar</button></div></div>`)}
 async function salvar(){const n=$("#en").value.trim();if(!n)return toast("Informe o nome.");$("#sv").disabled=true;
-  const d={n,c:$("#ec").value.trim()||"Outros",p:parseFloat($("#ep").value)||0,d:$("#ed").value.trim(),v:$("#ev").value.split(",").map(x=>x.trim()).filter(Boolean),t:$("#et").value.trim(),a:+$("#ea").value,s:$("#es").value===""?null:parseInt($("#es").value,10),img:E.img||""};
+  const d={n,c:$("#ec").value.trim()||"Outros",p:parseFloat($("#ep").value)||0,o:parseFloat($("#eo").value)||null,z:$("#ez").value.trim(),d:$("#ed").value.trim(),v:$("#ev").value.split(",").map(x=>x.trim()).filter(Boolean),t:$("#et").value.trim(),a:+$("#ea").value,s:$("#es").value===""?null:parseInt($("#es").value,10),img:E.img||""};
   try{const f=$("#ef").files[0];if(f){const p=Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+((f.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")),u=await sb.storage.from("produtos").upload(p,f,{contentType:f.type});if(u.error)throw u.error;d.img=sb.storage.from("produtos").getPublicUrl(p).data.publicUrl}
   const r=E.id?await sb.from("products").update(d).eq("id",E.id):await sb.from("products").insert(d);if(r.error)throw r.error;
   await load();closeM();render();toast("Produto salvo. Já está na loja.")}catch(e){toast("Não foi possível salvar.");$("#sv").disabled=false}}
@@ -229,8 +229,21 @@ async function catAct(a,i){const l=cats(),c=l[i];let de,para;
   await load();render()}
 const F=(k,l,s,t)=>({k,l,s,t});
 const BN=(k,l)=>[F(k,l,"#nada","img"),F(k+"_l","Ao tocar, mostrar","#nada","sel")];
+const VS=n=>[F("v"+n,"Vídeo ou foto "+n+(n===1?" (grande)":""),"#nada","img"),F("vl"+n,"Ao tocar, mostrar","#nada","sel")];
+const TS=n=>[F("ti"+n,"Imagem "+n,"#nada","img"),F("tl"+n,"Legenda "+n,"#nada"),F("tu"+n,"Link "+n+" (https://… ou #catalogo)","#nada")];
+const POS={vendidos:"Antes de Mais vendidos",novidades:"Antes de Novidades",catalogo:"Antes do catálogo",ig:"Antes do Instagram",fim:"No fim, antes do rodapé"};
+let BXL=[];
+let FAIXA0="NOVO DROP|PEÇAS LIMITADAS|FRETE FIXO NA REGIÃO|ISY GIRLS";
 const GR=[["Banners do início (1920×870), passam sozinhos",[1,2,3,4].flatMap(n=>BN("s"+n,"Banner "+n))],
 ["Banners entre as seções (1920×420)",[...BN("bv","Antes de Mais vendidos"),...BN("bn","Antes de Novidades"),...BN("bc","Antes do catálogo"),...BN("bi","Antes do Instagram")]],["Marca e cores",[F("logo","Logo","header img","img"),F("destaque","Cor de destaque","#ddd6d2","cor"),F("topo","Cor do cabeçalho, capa e rodapé (tom escuro)","#000000","cor")]],
+["Vídeos e looks (mosaico)",[F("v_t","Título da seção","#nada"),...[1,2,3,4,5,6,7].flatMap(VS)]],
+["Cartões (Instagram, blog, lojas…)",[1,2,3,4].flatMap(TS)],
+["Preços",[F("parc","Parcelas sem juros mostradas nos produtos (0 = não mostrar)","#nada")]],
+["Faixa rolando no topo",[F("faixa","Frases separadas por |","#nada")],"h_faixa"],
+["Grão sobre o preto",[],"h_grao"],["Títulos cromados",[],"h_chrome"],["Brilhos e estrelas nos cantos",[],"h_estr"],["Cantos arredondados e brilho nas bordas",[],"h_arred"],
+["Estampa preto e branco",[F("estampa","Faixa antes do catálogo e do rodapé","#nada","op")]],
+["Fundo de pixo atrás dos produtos",[F("pixo","Imagem de pixo/grafite (repete sozinha)","#nada","img"),F("pixo_o","Intensidade, de 0 a 100 (padrão 30)","#nada")]],
+["Contador do próximo drop",[F("drop_t","Título","#nada"),F("drop_d","Data e hora do lançamento","#nada","dt")]],
 ["Aviso do topo",[F("barra","Texto",".bar")],"h_bar"],
 ["Capa (aparece só sem banners do início)",[F("banner","Foto ou arte da capa",".hero .p img","img"),F("titulo","Título",".hero h1","area"),F("sub","Texto",".hero p","area"),F("botao","Texto do botão",".hero .cta")]],
 ["Destaques abaixo da capa",[0,1,2,3].flatMap(i=>[F("it"+i,"Título "+(i+1),i),F("ix"+i,"Texto "+(i+1),i)]),"h_info"],
@@ -240,34 +253,37 @@ const GR=[["Banners do início (1920×870), passam sozinhos",[1,2,3,4].flatMap(n
 ["Instagram",[F("ig_t","Título",".ig h2"),F("ig_p","Texto",".ig p","area")],"h_ig"],
 ["Rodapé",[F("pag","Pagamento",".fg>div:nth-child(3) p"),F("ent","Entrega",".fg>div:nth-child(4) p","area")]]];
 let DEF={},PM="m";
+function bxSync(){BXL=BXL.map((b,i)=>({img:$("#x_bx_"+i)?.value||"",l:$("#bl_"+i)?.value||"",pos:$("#bp_"+i)?.value||"catalogo"}))}
+function bxDraw(){$("#bxl").innerHTML=BXL.map((b,i)=>`<div class="card">${campo(F("bx_"+i,"Banner extra "+(i+1),"#nada","img"),b.img)}<label>Onde aparece<select id="bp_${i}" data-x="bp">${Object.entries(POS).map(([k,l])=>`<option value="${k}" ${b.pos===k?"selected":""}>${l}</option>`).join("")}</select></label><label>Ao tocar, mostrar<select id="bl_${i}" data-x="bl"><option value="">Todas as peças</option>${cats().map(c=>`<option ${c===b.l?"selected":""}>${esc(c)}</option>`).join("")}</select></label><button class="btn alt sm" data-a="bxd" data-id="${i}">Remover banner</button></div>`).join("");previa()}
 let LOJA="";
 async function acharLoja(){for(const u of [localStorage.getItem("loja"),"index.html","./","loja.html"].filter(Boolean)){try{const r=await fetch(u,{cache:"no-store"}),t=await r.text();if(r.ok&&t.includes('id="grid"')){LOJA=u;return t}}catch(e){}}throw 0}
 async function padroes(){const d=new DOMParser().parseFromString(await acharLoja(),"text/html");
   d.querySelectorAll(".hero h1 br").forEach(b=>b.replaceWith("\n"));
   GR.forEach(g=>g[1].forEach(f=>{if(f.t==="cor")DEF[f.k]=f.s;else if(typeof f.s==="number"){const e=d.querySelectorAll(".info>div")[f.s];if(!e)return;const t=e.querySelector("strong").textContent;DEF[f.k]=f.k[1]==="t"?t:e.textContent.slice(t.length).trim()}else{const e=d.querySelector(f.s);DEF[f.k]=e?(f.t==="img"?e.getAttribute("src"):e.textContent.trim()):""}}))}
 function campo(f,v){const id=`id="x_${f.k}" data-x="${f.k}"`;
-  if(f.t==="img")return `<label>${f.l}</label><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><img id="m_${f.k}" src="${esc(v||DEF[f.k])}" alt="" style="width:120px;height:90px;object-fit:contain;background:#888;border-radius:8px"><label class="btn alt sm" style="margin:0">Trocar foto<input type="file" accept="image/*" data-up="${f.k}" hidden></label><button class="btn alt sm" data-a="sorig" data-id="${f.k}">Usar original</button><input type="hidden" ${id} value="${esc(v)}"></div>`;
+  if(f.t==="img")return `<label>${f.l}</label><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${/\.(mp4|webm|mov)(\?|$)/i.test(v)?`<video id="m_${f.k}" src="${esc(v)}" muted style="width:120px;height:90px;object-fit:cover;border-radius:8px"></video>`:`<img id="m_${f.k}" src="${esc(v||DEF[f.k])}" alt="" style="width:120px;height:90px;object-fit:contain;background:#888;border-radius:8px">`}<label class="btn alt sm" style="margin:0">Trocar arquivo<input type="file" accept="image/*,video/mp4,video/webm" data-up="${f.k}" hidden></label><button class="btn alt sm" data-a="sorig" data-id="${f.k}">Usar original</button><input type="hidden" ${id} value="${esc(v)}"></div>`;
   if(f.t==="sel")return `<label>${f.l}<select ${id}><option value="">Todas as peças</option>${cats().map(c=>`<option ${c===v?"selected":""}>${esc(c)}</option>`).join("")}</select></label>`;
+  if(f.t==="op")return `<label>${f.l}<select ${id}>${[["","Nenhuma"],["zebra","Zebra"],["oncinha","Oncinha"]].map(([o,n])=>`<option value="${o}" ${o===v?"selected":""}>${n}</option>`).join("")}</select></label>`;if(f.t==="dt")return `<label>${f.l}<input type="datetime-local" ${id} value="${esc(v)}"></label>`;
   if(f.t==="cor")return `<label>${f.l}<input type="color" ${id} value="${esc(v||DEF[f.k])}"></label>`;
-  return `<label>${f.l}${f.t==="area"?`<textarea ${id}>${esc(v||DEF[f.k]||"")}</textarea>`:`<input ${id} value="${esc(v||DEF[f.k]||"")}">`}</label>`}
+  return `<label>${f.l}${f.t==="area"?`<textarea ${id}>${esc(v||DEF[f.k]||(f.k==="faixa"?FAIXA0:""))}</textarea>`:`<input ${id} value="${esc(v||DEF[f.k]||(f.k==="faixa"?FAIXA0:""))}">`}</label>`}
 function ler(){const d={},v=k=>$("#x_"+k).value.trim(),info=[];
-  GR.forEach(([,fs,h])=>{if(h)d[h]=!$("#x_"+h).checked;fs.forEach(f=>{if(typeof f.s!=="number")d[f.k]=v(f.k)===DEF[f.k]?"":v(f.k)})});
+  BXL.length&&bxSync();d.bx=BXL.filter(b=>b.img);GR.forEach(([,fs,h])=>{if(h)d[h]=!$("#x_"+h).checked;fs.forEach(f=>{if(typeof f.s!=="number")d[f.k]=v(f.k)===DEF[f.k]?"":v(f.k)})});
   for(let i=0;i<4;i++)info.push(v("it"+i)+"|"+v("ix"+i));d.info=info.join("\n");
   const full={...d};GR.forEach(g=>g[1].forEach(f=>{if(!f.t||f.t==="area")full[f.k]=full[f.k]||DEF[f.k]}));return{d,full}}
 function previa(){const f=$("#pvf");if(!f||!$("#x_barra"))return;const W=PM==="m"?390:1100,w=f.parentNode,k=Math.min(1,w.clientWidth/W);
   f.style.width=W+"px";f.style.height=(w.clientHeight/k)+"px";f.style.transform=`scale(${k})`;f.contentWindow.postMessage({cfg:ler().full},"*")}
 async function vVis(){try{await padroes()}catch(e){if(tab==="visual")$("#view").innerHTML=`<h2>Aparência</h2><div class="card"><p>Não encontrei a loja. O arquivo index.html publicado precisa ser o da loja, e este painel deve ser o admin.html. Se a loja tem outro nome no mesmo site, informe:</p><label>Arquivo da loja<input id="lj" placeholder="loja.html"></label><div class="acts"><button class="btn" data-a="slj">Procurar</button></div></div>`;return}
-  if(tab!=="visual")return;const x=C.cfg||{},inf=(x.info||"").split("\n").map(l=>l.split("|"));
+  if(tab!=="visual")return;const x=C.cfg||{};BXL=(x.bx||[]).slice();const inf=(x.info||"").split("\n").map(l=>l.split("|"));
   $("#view").innerHTML=`<h2>Aparência</h2><div class="card" style="position:sticky;top:0;z-index:6"><div style="display:flex;justify-content:space-between;align-items:center"><b>Prévia da loja</b><span><button class="btn alt sm" data-a="pvm" data-id="m">Celular</button> <button class="btn alt sm" data-a="pvm" data-id="d">Computador</button></span></div><div style="height:38vh;overflow:hidden;margin-top:8px"><iframe id="pvf" src="${esc(LOJA)}" title="Prévia" style="border:0;transform-origin:0 0"></iframe></div></div>`+
   GR.map(([t,fs,h])=>`<div class="card"><h3>${t}</h3>${h?`<label><input type="checkbox" id="x_${h}" data-x="${h}" style="width:auto" ${x[h]?"":"checked"}> Mostrar na loja</label>`:""}${fs.map(f=>campo(f,typeof f.s==="number"?(inf[f.s]||[])[f.k[1]==="t"?0:1]||"":x[f.k]||"")).join("")}</div>`).join("")+
-  `<div style="position:sticky;bottom:0;padding:10px 0;z-index:6"><button class="btn" style="width:100%" data-a="svis">Salvar e publicar na loja</button></div>`}
+  `<h2>Mais banners</h2><p class="sub">Banners de lançamento e promoção, onde você quiser na loja.</p><div id="bxl"></div><button class="btn alt" data-a="bxa">+ Adicionar banner</button>`+`<div style="position:sticky;bottom:0;padding:10px 0;z-index:6"><button class="btn" style="width:100%" data-a="svis">Salvar e publicar na loja</button></div>`;bxDraw()}
 async function svis(){if(await gravar(ler().d))toast("Loja atualizada.")}
 addEventListener("message",e=>{if(e.data==="pronta"&&e.source===$("#pvf")?.contentWindow)previa()});
 addEventListener("resize",previa);
 document.addEventListener("input",e=>{if(e.target.dataset.x)previa()});
 document.addEventListener("change",async e=>{const i=e.target,k=i.dataset.up;if(!k||!i.files[0])return;toast("Enviando foto…");
-  try{const b=await comp(i.files[0]),p=Date.now()+"-"+k,u=await sb.storage.from("produtos").upload(p,b,{contentType:b.type});if(u.error)throw u.error;
-    const url=sb.storage.from("produtos").getPublicUrl(p).data.publicUrl;$("#x_"+k).value=url;$("#m_"+k).src=url;previa();toast("Foto enviada. Salve para publicar.")}
+  try{const fl=i.files[0],vd=fl.type.startsWith("video"),b=vd?fl:await comp(fl),p=Date.now()+"-"+k+(vd?"."+fl.name.split(".").pop().toLowerCase():""),u=await sb.storage.from("produtos").upload(p,b,{contentType:b.type});if(u.error)throw u.error;
+    const url=sb.storage.from("produtos").getPublicUrl(p).data.publicUrl;$("#x_"+k).value=url;{const m=$("#m_"+k);if(vd){const v=document.createElement("video");v.id=m.id;v.src=url;v.muted=true;v.style.cssText="width:120px;height:90px;object-fit:cover;border-radius:8px";m.replaceWith(v)}else m.src=url}if(k.startsWith("bx_"))bxSync();previa();toast("Arquivo enviado. Salve para publicar.")}
   catch(x){toast("Não foi possível enviar a foto.")}});
 
 /* ---------- eventos ---------- */
@@ -275,7 +291,7 @@ document.addEventListener("click",e=>{const zi=e.target.closest("img[data-zoom]"
   if(a==="sair")logout();else if(a==="tab"){tab=id;render()}else if(a==="fst"){FS=id;vPed()}else if(a==="fcat"){FC=id;vProd()}
   else if(a==="ped")openPed(id);else if(a==="st")setSt(id,b.dataset.s);else if(a==="dped")dped(id);else if(a==="x")closeM();
   else if(a==="novo")edit(null);else if(a==="edit")edit(id);else if(a==="dup")dup(id);else if(a==="del")del(id);else if(a==="salvar")salvar();
-  else if(a==="fotos")fotosOpen();else if(a==="fgo")fotosGo();else if(a==="bm"){B[+id].m=b.dataset.m;bdraw()}else if(a==="brm"){B.splice(+id,1);bdraw()}else if(a==="rper"){RP=id;vRel()}else if(a==="rcsv")csv();else if(a==="scfg")scfg();else if(a==="svis")svis();else if(a==="slj"){localStorage.setItem("loja",$("#lj").value.trim());vVis()}else if(a==="pvm"){PM=id;previa()}else if(a==="sorig"){$("#x_"+id).value="";$("#m_"+id).src=DEF[id];previa()}else if(["cadd","cup","cren","cdel"].includes(a))catAct(a,+id||0);else if(a==="senha")senha()});
+  else if(a==="fotos")fotosOpen();else if(a==="fgo")fotosGo();else if(a==="bm"){B[+id].m=b.dataset.m;bdraw()}else if(a==="brm"){B.splice(+id,1);bdraw()}else if(a==="rper"){RP=id;vRel()}else if(a==="rcsv")csv();else if(a==="scfg")scfg();else if(a==="svis")svis();else if(a==="bxa"){bxSync();BXL.push({img:"",l:"",pos:"catalogo"});bxDraw()}else if(a==="bxd"){bxSync();BXL.splice(+id,1);bxDraw()}else if(a==="slj"){localStorage.setItem("loja",$("#lj").value.trim());vVis()}else if(a==="pvm"){PM=id;previa()}else if(a==="sorig"){$("#x_"+id).value="";$("#m_"+id).src=DEF[id];previa()}else if(["cadd","cup","cren","cdel"].includes(a))catAct(a,+id||0);else if(a==="senha")senha()});
 /* ---------- ampliar foto ---------- */
 let LZ=0;const LW=["","min(200vw,2400px)","min(350vw,4200px)"];
 function lbApply(){const i=$("#lbi");if(LZ===0){i.style.width="";i.style.maxWidth="95vw";i.style.maxHeight="88vh"}else{i.style.width=LW[LZ];i.style.maxWidth="none";i.style.maxHeight="none"}i.style.cursor=LZ>=2?"zoom-out":"zoom-in"}
