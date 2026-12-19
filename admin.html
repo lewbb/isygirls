@@ -58,6 +58,7 @@ table{width:100%;border-collapse:collapse;font-size:.92rem}td,th{padding:7px 4px
 .zm{cursor:zoom-in}
 .lb{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.94);display:none;overflow:auto;padding:60px 12px 12px}.lb.on{display:flex}.lb img{margin:auto;display:block}
 .lbt{position:fixed;top:12px;right:12px;display:flex;gap:8px;z-index:71}.lbt button{width:44px;height:44px;border-radius:50%;background:#fff;color:#000;font-size:1.5rem}
+.eig{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}.eit{position:relative}.eit img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px;display:block;background:var(--panel2)}.eit .pri{position:absolute;left:4px;top:4px;background:var(--sand);color:#000;font-size:.7rem;padding:1px 6px;border-radius:2px}.eib{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap}.eib .btn{flex:1;padding:4px 6px;font-size:.8rem}.eib .btn:disabled{opacity:.3;cursor:default}
 </style>
 </head>
 <body>
@@ -130,25 +131,38 @@ async function setSt(id,s){const o=O.find(x=>x.id===id),r=await sb.from("orders"
   o.status=s;if(PAGO.includes(s)&&!o.estoque_baixado){await baixar(o);toast("Status alterado e estoque atualizado.")}else toast("Status alterado.");openPed(id);render()}
 async function dped(id){if(!confirm("Excluir este pedido para sempre?"))return;const r=await sb.from("orders").delete().eq("id",id);if(r.error)return toast("Não foi possível excluir.");O=O.filter(x=>x.id!==id);closeM();render();toast("Pedido excluído.")}
 
+/* ---------- fotos do produto ---------- */
+let EI=[],NOIMGS=0;
+async function wr(fn,d){let r=await fn(d);if(r.error&&/imgs/i.test(r.error.message||"")){NOIMGS=1;const c={...d};delete c.imgs;r=await fn(c)}return r}
+function eigDraw(){const b=$("#eig");if(!b)return;
+  b.innerHTML=EI.length?`<div class="eig">${EI.map((x,i)=>`<div class="eit"><img class="zm" data-zoom src="${esc(x.u)}" alt="Foto ${i+1}">${i?"":'<b class="pri">Principal</b>'}<div class="eib"><button type="button" class="btn alt sm" data-a="igl" data-id="${i}" ${i?"":"disabled"} aria-label="Mover para antes">◀</button><button type="button" class="btn alt sm" data-a="igr" data-id="${i}" ${i<EI.length-1?"":"disabled"} aria-label="Mover para depois">▶</button><button type="button" class="btn red sm" data-a="igx" data-id="${i}">Remover</button></div></div>`).join("")}</div>`:'<p class="sub">Nenhuma foto ainda.</p>'}
+function igAct(a,i){if(a==="igx")EI.splice(i,1);else{const j=a==="igl"?i-1:i+1;if(j<0||j>=EI.length)return;[EI[i],EI[j]]=[EI[j],EI[i]]}eigDraw()}
+
 /* ---------- produtos ---------- */
 function vProd(){const cats=["Todas",...new Set(P.map(p=>p.c))],l=P.filter(p=>FC==="Todas"||p.c===FC);
   $("#view").innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>Produtos</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" data-a="fotos">Enviar várias fotos</button><button class="btn" data-a="novo">Novo produto</button></div></div>
   <div class="chips">${cats.map(c=>`<button class="chip" data-a="fcat" data-id="${esc(c)}" aria-pressed="${FC===c}">${esc(c)}</button>`).join("")}</div>
-  <div class="grid">${l.map(p=>`<div class="card prod ${p.a===0?"off":""}">${p.img?`<img class="zm" data-zoom src="${esc(p.img)}" alt="">`:`<div class="noimg">${esc(p.n[0])}</div>`}<div class="b"><b>${esc(p.n)}</b><p>${R(p.p)} · ${p.s==null?"sem controle":"estoque "+p.s}${p.a===0?" · oculto":""}</p>
+  <div class="grid">${l.map(p=>`<div class="card prod ${p.a===0?"off":""}">${p.img?`<img class="zm" data-zoom src="${esc(p.img)}" alt="">`:`<div class="noimg">${esc(p.n[0])}</div>`}<div class="b"><b>${esc(p.n)}</b><p>${R(p.p)} · ${p.s==null?"sem controle":"estoque "+p.s}${(p.imgs||[]).length>1?" · "+p.imgs.length+" fotos":""}${p.a===0?" · oculto":""}</p>
   <div class="ac"><button class="btn alt sm" data-a="edit" data-id="${p.id}">Editar</button><button class="btn alt sm" data-a="dup" data-id="${p.id}">Duplicar</button><button class="btn alt sm" data-a="del" data-id="${p.id}">Excluir</button></div></div></div>`).join("")||'<p class="empty">Nenhum produto.</p>'}</div>`}
-function edit(id){E=id?P.find(x=>x.id===id):{n:"",c:"",p:"",d:"",v:["Preto","Branco","Cinza"],t:"",a:1,img:"",s:null};
+function edit(id){E=id?P.find(x=>x.id===id):{n:"",c:"",p:"",d:"",v:["Preto","Branco","Cinza"],t:"",a:1,img:"",imgs:[],s:null};EI=(E.imgs&&E.imgs.length?E.imgs:(E.img?[E.img]:[])).map(u=>({u}));
   openM(`<div class="mh"><h3>${id?"Editar produto":"Novo produto"}</h3><button data-a="x" aria-label="Fechar">×</button></div><div class="mb">
   <label>Nome<input id="en" value="${esc(E.n)}"></label><div class="row"><label>Categoria<select id="ec">${[...new Set([...cats(),E.c].filter(Boolean))].map(c=>`<option ${c===E.c?"selected":""}>${esc(c)}</option>`).join("")}</select></label><label>Preço (R$)<input id="ep" type="number" step="0.01" min="0" value="${esc(E.p)}"></label></div><div class="row"><label>Preço antigo (opcional, mostra % OFF)<input id="eo" type="number" step="0.01" min="0" value="${esc(E.o||"")}"></label><label>Tamanhos (ex.: P, M, G)<input id="ez" value="${esc(E.z||"")}"></label></div>
   <label>Descrição<textarea id="ed">${esc(E.d)}</textarea></label><label>Cores, separadas por vírgula<input id="ev" value="${esc((E.v||[]).join(", "))}"></label>
   <div class="row"><label>Selo (opcional)<select id="et">${["","Novo","Mais vendido","Última peça"].map(o=>`<option value="${o}" ${E.t===o?"selected":""}>${o||"Nenhum"}</option>`).join("")}</select></label><label>Estoque (vazio = sem controle)<input id="es" type="number" min="0" value="${E.s==null?"":E.s}"></label></div>
   <label>Visível na loja<select id="ea"><option value="1" ${E.a!==0?"selected":""}>Sim</option><option value="0" ${E.a===0?"selected":""}>Não</option></select></label>
-  <label>Foto<input id="ef" type="file" accept="image/*"></label>${E.img?`<img class="zm" data-zoom src="${esc(E.img)}" alt="" style="width:90px;border-radius:10px;margin-top:8px">`:""}
-  <div class="acts"><button class="btn" data-a="salvar" id="sv">Salvar</button><button class="btn alt" data-a="x">Cancelar</button></div></div>`)}
+  <label>Fotos (pode escolher várias de uma vez)<input id="ef" type="file" accept="image/*" multiple></label><p class="sub" style="margin-top:4px">A primeira foto é a principal, a que aparece na vitrine. Use ◀ ▶ para mudar a ordem. Toque na foto para ampliar.</p><div id="eig"></div>
+  <div class="acts"><button class="btn" data-a="salvar" id="sv">Salvar</button><button class="btn alt" data-a="x">Cancelar</button></div></div>`);eigDraw();
+  $("#ef").onchange=e=>{[...e.target.files].forEach(f=>EI.push({f,u:URL.createObjectURL(f)}));e.target.value="";eigDraw()}}
 async function salvar(){const n=$("#en").value.trim();if(!n)return toast("Informe o nome.");$("#sv").disabled=true;
-  const d={n,c:$("#ec").value.trim()||"Outros",p:parseFloat($("#ep").value)||0,o:parseFloat($("#eo").value)||null,z:$("#ez").value.trim(),d:$("#ed").value.trim(),v:$("#ev").value.split(",").map(x=>x.trim()).filter(Boolean),t:$("#et").value.trim(),a:+$("#ea").value,s:$("#es").value===""?null:parseInt($("#es").value,10),img:E.img||""};
-  try{const f=$("#ef").files[0];if(f){const p=Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+((f.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")),u=await sb.storage.from("produtos").upload(p,f,{contentType:f.type});if(u.error)throw u.error;d.img=sb.storage.from("produtos").getPublicUrl(p).data.publicUrl}
-  const r=E.id?await sb.from("products").update(d).eq("id",E.id):await sb.from("products").insert(d);if(r.error)throw r.error;
-  await load();closeM();render();toast("Produto salvo. Já está na loja.")}catch(e){toast("Não foi possível salvar.");$("#sv").disabled=false}}
+  const d={n,c:$("#ec").value.trim()||"Outros",p:parseFloat($("#ep").value)||0,o:parseFloat($("#eo").value)||null,z:$("#ez").value.trim(),d:$("#ed").value.trim(),v:$("#ev").value.split(",").map(x=>x.trim()).filter(Boolean),t:$("#et").value.trim(),a:+$("#ea").value,s:$("#es").value===""?null:parseInt($("#es").value,10)};NOIMGS=0;
+  try{const L=[];let bad=0;
+  for(let k=0;k<EI.length;k++){const x=EI[k];if(!x.f){L.push(x.u);continue}$("#sv").textContent=`Enviando foto ${k+1} de ${EI.length}…`;
+    const b=await comp(x.f);if(!b){bad++;continue}
+    const ext=b===x.f?((x.f.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg"):"webp",p=Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext,u=await sb.storage.from("produtos").upload(p,b,{contentType:b.type||x.f.type});if(u.error)throw u.error;
+    L.push(sb.storage.from("produtos").getPublicUrl(p).data.publicUrl)}
+  d.img=L[0]||"";d.imgs=L;
+  const r=await wr(z=>E.id?sb.from("products").update(z).eq("id",E.id):sb.from("products").insert(z),d);if(r.error)throw r.error;
+  await load();closeM();render();toast(NOIMGS&&L.length>1?"Salvou só a foto principal. Falta rodar o SQL das fotos extras no Supabase.":bad?`Produto salvo, mas ${bad} foto(s) não puderam ser enviadas.`:"Produto salvo. Já está na loja.")}catch(e){toast("Não foi possível salvar.");$("#sv").disabled=false;$("#sv").textContent="Salvar"}}
 async function dup(id){const p=P.find(x=>x.id===id),{id:_,created_at:__,...c}=p;c.n+=" (cópia)";const r=await sb.from("products").insert(c);if(r.error)return toast("Não foi possível duplicar.");await load();render();toast("Produto duplicado.")}
 async function del(id){if(!confirm("Excluir este produto?"))return;const r=await sb.from("products").delete().eq("id",id);if(r.error)return toast("Não foi possível excluir.");await load();render();toast("Produto excluído.")}
 
@@ -156,7 +170,7 @@ async function del(id){if(!confirm("Excluir este produto?"))return;const r=await
 let B=[];
 const guess=n=>{const t=n.replace(/\.[^.]+$/,"").replace(/[-_]+/g," ").replace(/\s+/g," ").trim();return t?t[0].toUpperCase()+t.slice(1):""};
 function fotosOpen(){B=[];openM(`<div class="mh"><h3>Enviar várias fotos</h3><button data-a="x" aria-label="Fechar">×</button></div><div class="mb">
-  <p class="sub">Escolha todas as fotos de uma vez. Não precisa renomear os arquivos: o nome do arquivo vira sugestão de nome do produto e você ajusta abaixo. Se o nome já existir na loja, a foto é vinculada sozinha. Toque numa foto para ampliar e ver qual é o produto.</p>
+  <p class="sub">Escolha todas as fotos de uma vez. Não precisa renomear os arquivos: o nome do arquivo vira sugestão de nome do produto e você ajusta abaixo. Se o nome já existir na loja, a foto é adicionada às fotos desse produto (várias fotos com o mesmo nome viram um produto só). Toque numa foto para ampliar e ver qual é o produto.</p>
   <label>Fotos<input id="bf" type="file" accept="image/*" multiple></label><div id="bl"></div>
   <div class="acts" id="bacts" hidden><button class="btn" data-a="fgo" id="bgo">Enviar tudo</button><button class="btn alt" data-a="x">Cancelar</button></div></div>`);
   $("#bf").onchange=e=>{B=[...e.target.files].map(f=>{const n=guess(f.name),ex=P.find(p=>p.n.toLowerCase()===n.toLowerCase());return{f,u:URL.createObjectURL(f),m:ex?"vinc":"novo",id:ex?ex.id:"",n,c:"",p:""}});bdraw()}}
@@ -170,15 +184,15 @@ async function comp(f,t){try{const bm=await createImageBitmap(f),k=Math.min(1,12
   const b=await new Promise(r=>c.toBlob(r,"image/webp",.85));return b&&b.type==="image/webp"?b:f}
   catch(e){if(!t&&window.heic2any&&/hei[cf]/i.test(f.type+f.name)){try{const j=await heic2any({blob:f,toType:"image/jpeg",quality:.9});return await comp(Array.isArray(j)?j[0]:j,1)}catch(e2){}}return null}}
 async function fotosGo(){const bad=B.findIndex(x=>x.m==="vinc"?!x.id:!x.n.trim());if(bad>=0)return toast("Foto "+(bad+1)+": "+(B[bad].m==="vinc"?"escolha o produto.":"informe o nome."));
-  $("#bgo").disabled=true;let ok=0,fail=0,novos=0,semPreco=0;
+  NOIMGS=0;$("#bgo").disabled=true;let ok=0,fail=0,novos=0,semPreco=0;
   for(let i=0;i<B.length;i++){const x=B[i];$("#bgo").textContent=`Enviando ${i+1} de ${B.length}…`;
     try{const b=await comp(x.f);if(!b)throw new Error("formato");const ext=b===x.f?((x.f.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg"):"webp",path=Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext,
       u=await sb.storage.from("produtos").upload(path,b,{contentType:b.type||x.f.type});if(u.error)throw u.error;const url=sb.storage.from("produtos").getPublicUrl(path).data.publicUrl;
       let ex=x.m==="vinc"?P.find(p=>String(p.id)===String(x.id)):P.find(p=>p.n.toLowerCase()===x.n.trim().toLowerCase());
-      if(ex){const r=await sb.from("products").update({img:url}).eq("id",ex.id);if(r.error)throw r.error;ex.img=url}
-      else{const pr=parseFloat(x.p)||0,r=await sb.from("products").insert({n:x.n.trim(),c:x.c.trim()||"Outros",p:pr,d:"",v:[],t:"",a:pr>0?1:0,img:url,s:null}).select().single();if(r.error)throw r.error;P.push(r.data);novos++;if(!pr)semPreco++}
+      if(ex){const L=(ex.imgs&&ex.imgs.length?ex.imgs:(ex.img?[ex.img]:[])).concat(url),r=await wr(z=>sb.from("products").update(z).eq("id",ex.id),{img:L[0],imgs:L});if(r.error)throw r.error;ex.img=L[0];ex.imgs=L}
+      else{const pr=parseFloat(x.p)||0,r=await wr(z=>sb.from("products").insert(z).select().single(),{n:x.n.trim(),c:x.c.trim()||"Outros",p:pr,d:"",v:[],t:"",a:pr>0?1:0,img:url,imgs:[url],s:null});if(r.error)throw r.error;P.push(r.data);novos++;if(!pr)semPreco++}
       ok++}catch(e){fail++}}
-  await load();closeM();render();toast(`${ok} foto(s) enviada(s)`+(novos?`, ${novos} produto(s) novo(s)`:"")+(semPreco?`. ${semPreco} ficou oculto até você definir o preço`:"")+(fail?`. ${fail} falhou`:"")+".")}
+  await load();closeM();render();toast(`${ok} foto(s) enviada(s)`+(novos?`, ${novos} produto(s) novo(s)`:"")+(semPreco?`. ${semPreco} ficou oculto até você definir o preço`:"")+(fail?`. ${fail} falhou`:"")+(NOIMGS?". Atenção: rode o SQL das fotos extras no Supabase":"")+".")}
 
 /* ---------- relatórios ---------- */
 const RPER={hoje:"Hoje",d7:"7 dias",d30:"30 dias",mes:"Este mês",ano:"Este ano"};
@@ -291,7 +305,7 @@ document.addEventListener("click",e=>{const zi=e.target.closest("img[data-zoom]"
   if(a==="sair")logout();else if(a==="tab"){tab=id;render()}else if(a==="fst"){FS=id;vPed()}else if(a==="fcat"){FC=id;vProd()}
   else if(a==="ped")openPed(id);else if(a==="st")setSt(id,b.dataset.s);else if(a==="dped")dped(id);else if(a==="x")closeM();
   else if(a==="novo")edit(null);else if(a==="edit")edit(id);else if(a==="dup")dup(id);else if(a==="del")del(id);else if(a==="salvar")salvar();
-  else if(a==="fotos")fotosOpen();else if(a==="fgo")fotosGo();else if(a==="bm"){B[+id].m=b.dataset.m;bdraw()}else if(a==="brm"){B.splice(+id,1);bdraw()}else if(a==="rper"){RP=id;vRel()}else if(a==="rcsv")csv();else if(a==="scfg")scfg();else if(a==="svis")svis();else if(a==="bxa"){bxSync();BXL.push({img:"",l:"",pos:"catalogo"});bxDraw()}else if(a==="bxd"){bxSync();BXL.splice(+id,1);bxDraw()}else if(a==="slj"){localStorage.setItem("loja",$("#lj").value.trim());vVis()}else if(a==="pvm"){PM=id;previa()}else if(a==="sorig"){$("#x_"+id).value="";$("#m_"+id).src=DEF[id];previa()}else if(["cadd","cup","cren","cdel"].includes(a))catAct(a,+id||0);else if(a==="senha")senha()});
+  else if(a==="fotos")fotosOpen();else if(a==="fgo")fotosGo();else if(a==="bm"){B[+id].m=b.dataset.m;bdraw()}else if(a==="brm"){B.splice(+id,1);bdraw()}else if(a==="rper"){RP=id;vRel()}else if(a==="rcsv")csv();else if(a==="scfg")scfg();else if(a==="svis")svis();else if(a==="bxa"){bxSync();BXL.push({img:"",l:"",pos:"catalogo"});bxDraw()}else if(a==="bxd"){bxSync();BXL.splice(+id,1);bxDraw()}else if(a==="slj"){localStorage.setItem("loja",$("#lj").value.trim());vVis()}else if(a==="pvm"){PM=id;previa()}else if(a==="sorig"){$("#x_"+id).value="";$("#m_"+id).src=DEF[id];previa()}else if(["cadd","cup","cren","cdel"].includes(a))catAct(a,+id||0);else if(a==="igl"||a==="igr"||a==="igx")igAct(a,+id);else if(a==="senha")senha()});
 /* ---------- ampliar foto ---------- */
 let LZ=0;const LW=["","min(200vw,2400px)","min(350vw,4200px)"];
 function lbApply(){const i=$("#lbi");if(LZ===0){i.style.width="";i.style.maxWidth="95vw";i.style.maxHeight="88vh"}else{i.style.width=LW[LZ];i.style.maxWidth="none";i.style.maxHeight="none"}i.style.cursor=LZ>=2?"zoom-out":"zoom-in"}
