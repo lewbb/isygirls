@@ -212,7 +212,7 @@ function card(p){
   var c=sel[p.id]||p.k[0]||"",fora=p.s===0;
   return '<article class="card"><div class="ph" style="--sw:'+cor(c)+'">'+phimg(p)+(p.tag?'<b class="tag">'+esc(p.tag)+'</b>':'')+
   '<button class="fav'+(favs.indexOf(p.id)>-1?' on':'')+'" data-fav="'+esc(p.id)+'" aria-label="Favoritar">♥</button></div>'+
-  '<h3>'+esc(p.n)+'</h3><div class="pr">'+fmt(p.p)+(p.o>p.p?'<s>'+fmt(p.o)+'</s>':'')+'</div>'+sub2(p)+(p.d?'<p style="margin:4px 0;color:var(--mut);font-size:14px">'+esc(p.d)+'</p>':'')+
+  '<h3>'+esc(p.n)+'</h3>'+(window.rvLine?rvLine(p):'')+'<div class="pr">'+fmt(p.p)+(p.o>p.p?'<s>'+fmt(p.o)+'</s>':'')+'</div>'+sub2(p)+(p.d?'<p style="margin:4px 0;color:var(--mut);font-size:14px">'+esc(p.d)+'</p>':'')+
   '<div class="sw">'+p.k.map(function(k){return '<button class="dot'+(k===c?' on':'')+'" style="--sw:'+cor(k)+'" data-sw="'+esc(p.id+'|'+k)+'" title="'+esc(k)+'" aria-label="'+esc(k)+'"></button>'}).join('')+'</div>'+szh(p)+
   '<button class="btn" data-add="'+esc(p.id)+'"'+(fora?' disabled>Esgotado':'>Adicionar ao carrinho')+'</button></article>';
 }
@@ -399,9 +399,100 @@ function aparencia(x){
     if(x.cores)Object.keys(x.cores).forEach(function(k){CORES[k.toLowerCase()]=x.cores[k]});
     var cs=[];P.forEach(function(p){p.k.forEach(function(k){if(cs.indexOf(k)<0)cs.push(k)})});
     $("cor").innerHTML='<option value="">Todas as cores</option>'+cs.map(function(k){return"<option>"+esc(k)+"</option>"}).join("");
-    aparencia(x);render();renderCart();
+    if(window.rvLoad)await rvLoad();aparencia(x);render();renderCart();
     if(parent!==window){addEventListener("message",function(e){if(e.source===parent&&e.origin===location.origin&&e.data&&e.data.cfg)aparencia(e.data.cfg)});parent.postMessage("pronta","*")}
   }catch(e){console.error(e);$("grid").innerHTML='<p class="empty">Não foi possível carregar as peças. Atualize a página.</p>'}
+})();
+</script>
+<script>
+/* ---------- avaliações das peças ---------- */
+(function(){
+var RT={},RV=[],PR=null,FLT="todos",SHOW=6,NOTA=0,FOTOS=[],busy=false,LAB=["","Ruim","Fraco","Bom","Muito bom","Amei!"];
+var st=document.createElement("style");
+st.textContent=".rs{position:relative;display:inline-block;color:#9a9a9a;letter-spacing:1px;line-height:1;white-space:nowrap}.rs::before{content:'★★★★★';position:absolute;left:0;top:0;width:var(--p);overflow:hidden;color:#f5a800;letter-spacing:1px}"+
+".rvl{display:flex;align-items:center;gap:5px;background:none;border:0;padding:2px 0;margin:2px 0 4px;color:inherit;font:inherit;font-size:13px;cursor:pointer;text-align:left}.rvl span{color:var(--mut)}.rvl b{font-weight:700}.rvl .rvn{text-decoration:underline;text-underline-offset:2px}"+
+"#rv{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:flex-end}#rv[hidden]{display:none}"+
+".rvp{background:var(--bg);color:var(--fg);width:min(560px,100%);height:min(92vh,100%);display:flex;flex-direction:column;border-radius:20px 20px 0 0;overflow:hidden}@media(min-width:760px){#rv{align-items:center}.rvp{height:min(88vh,820px);border-radius:20px}}"+
+".rvh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);font-size:16px}.rvh b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rvx{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:none;color:inherit;font-size:22px;line-height:1}"+
+"#rvb{flex:1;overflow:auto;padding:14px 16px}#rvf{padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);display:flex;gap:8px}#rvf:empty{display:none}"+
+".rvbtn{flex:1;background:var(--fg);color:var(--bg);border:0;padding:13px;font-weight:700;border-radius:2px;font:inherit;font-weight:700}.rvbtn.alt{background:none;color:var(--fg);border:1px solid var(--fg)}.rvbtn:disabled{opacity:.5}"+
+".rvs{display:flex;gap:18px;align-items:center;margin-bottom:12px}.rva{text-align:center;flex:none}.rva b{display:block;font:400 44px/1 var(--hf)}.rva small{display:block;color:var(--mut);margin-top:4px}.rva .rs{font-size:16px}"+
+".rvd{flex:1;display:grid;gap:4px;font-size:12px;color:var(--mut)}.rvd div{display:grid;grid-template-columns:24px 1fr 22px;gap:6px;align-items:center}.rvd i{display:block;height:6px;background:var(--line);border-radius:9px;overflow:hidden}.rvd u{display:block;height:100%;background:#f5a800}.rvd span:last-child{text-align:right}"+
+".rvc{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px}.rvch{flex:none;border:1px solid var(--line);background:none;color:inherit;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px}.rvch.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}"+
+".rvi{padding:14px 0;border-top:1px solid var(--line)}.rvit{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.rvit small{margin-left:auto;color:var(--mut)}.rvv{display:block;color:var(--mut);margin-top:4px}.rvi p{margin:8px 0 0;overflow-wrap:anywhere;white-space:pre-line}"+
+".rvph{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.rvph img{width:84px;height:112px;object-fit:cover;border-radius:8px;cursor:zoom-in;background:var(--card)}"+
+".rvr{margin-top:10px;background:var(--card);border-radius:10px;padding:10px 12px;font-size:14px}.rvr p{margin:4px 0 0}"+
+".rvm{width:100%;margin-top:8px;border:1px solid var(--line);background:none;color:inherit;border-radius:99px;padding:10px;font:inherit}.rve{color:var(--mut);padding:24px 0;text-align:center}.rv0{text-align:center;padding:34px 10px}.rv0 h3{font-size:22px;margin:8px 0}.rv0 p{color:var(--mut)}"+
+".rvq{margin:0 0 8px}.rvst{display:flex;align-items:center;gap:2px;margin-bottom:6px}.rvst button{background:none;border:0;font-size:38px;line-height:1;color:#9a9a9a;padding:2px 3px}.rvst button.on{color:#f5a800}.rvst span{margin-left:10px;color:var(--mut)}"+
+"#rvb label{display:block;font-size:14px;color:var(--mut);margin-top:12px}#rvb input,#rvb select,#rvb textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit;font-size:16px}#rvb textarea{resize:vertical}.rvrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}"+
+".rvadd{margin-top:12px;border:1px dashed var(--fg);background:none;color:inherit;border-radius:10px;padding:11px 14px;font:inherit}#rvth{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.rvt{position:relative}.rvt img{width:76px;height:100px;object-fit:cover;border-radius:8px;display:block}.rvt button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:0;background:#000;color:#fff;font-size:15px;line-height:1}.rvee{color:#d32f2f;min-height:1.3em;margin:10px 0 0;font-size:14px}"+
+"#rvz{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;cursor:zoom-out}#rvz img{max-width:96vw;max-height:92vh;object-fit:contain}";
+document.head.appendChild(st);
+document.body.insertAdjacentHTML("beforeend",'<div id="rv" hidden role="dialog" aria-modal="true" aria-label="Avaliações"><div class="rvp"><div class="rvh"><b id="rvt"></b><button type="button" class="rvx" data-rv="close" aria-label="Fechar">×</button></div><div id="rvb"></div><div id="rvf"></div></div></div>');
+var $r=function(i){return document.getElementById(i)};
+function stars(v){return '<span class="rs" style="--p:'+Math.round(v/5*100)+'%" role="img" aria-label="Nota '+v.toFixed(1).replace(".",",")+' de 5">★★★★★</span>'}
+window.rvLoad=async function(){try{var r=await SB.from("reviews").select("product_id,nota").limit(5000);if(r.error||!r.data)return;RT={};r.data.forEach(function(x){var k=String(x.product_id),t=RT[k]||(RT[k]={s:0,n:0});t.s+=x.nota;t.n++})}catch(e){}};
+window.rvLine=function(p){var t=RT[String(p.id)],m=t?t.s/t.n:0;return '<button type="button" class="rvl" data-rv="open" data-p="'+esc(p.id)+'" aria-label="Ver avaliações">'+(t?stars(m)+' <b>'+m.toFixed(1).replace(".",",")+'</b> <span>('+t.n+')</span>':'<span class="rvn">☆ Avaliar</span>')+'</button>'};
+function item(r){var dt=new Date(r.criado_em).toLocaleDateString("pt-BR"),fs=r.fotos||[];
+  return '<article class="rvi"><div class="rvit">'+stars(r.nota)+'<b>'+esc(r.nome)+'</b><small>'+dt+'</small></div>'+(r.variacao?'<small class="rvv">'+esc(r.variacao)+'</small>':'')+(r.texto?'<p>'+esc(r.texto)+'</p>':'')+
+  (fs.length?'<div class="rvph">'+fs.map(function(u){return '<img src="'+esc(u)+'" alt="Foto da avaliação" loading="lazy" data-rz>'}).join('')+'</div>':'')+
+  (r.resposta?'<div class="rvr"><b>Resposta da loja</b><p>'+esc(r.resposta)+'</p></div>':'')+'</article>'}
+function drawList(){var n=RV.length,sum=0,d=[0,0,0,0,0,0],foto=0,h="";
+  RV.forEach(function(r){sum+=r.nota;d[r.nota]++;if((r.fotos||[]).length)foto++});
+  if(n){var avg=sum/n;
+    h+='<div class="rvs"><div class="rva"><b>'+avg.toFixed(1).replace(".",",")+'</b>'+stars(avg)+'<small>'+n+(n===1?' avaliação':' avaliações')+'</small></div><div class="rvd">'+[5,4,3,2,1].map(function(k){return '<div><span>'+k+'★</span><i><u style="width:'+Math.round(d[k]/n*100)+'%"></u></i><span>'+d[k]+'</span></div>'}).join('')+'</div></div>';
+    var chips=[["todos","Todas ("+n+")"],["foto","Com foto ("+foto+")"]].concat([5,4,3,2,1].filter(function(k){return d[k]}).map(function(k){return [String(k),k+" ★ ("+d[k]+")"]}));
+    h+='<div class="rvc">'+chips.map(function(c){return '<button type="button" class="rvch'+(FLT===c[0]?' on':'')+'" data-rv="f" data-f="'+c[0]+'">'+c[1]+'</button>'}).join('')+'</div>';
+    var l=RV.filter(function(r){return FLT==="todos"||(FLT==="foto"?(r.fotos||[]).length>0:String(r.nota)===FLT)});
+    h+=l.slice(0,SHOW).map(item).join("")||'<p class="rve">Nenhuma avaliação neste filtro.</p>';
+    if(l.length>SHOW)h+='<button type="button" class="rvm" data-rv="more">Ver mais avaliações</button>'}
+  else h='<div class="rv0"><div style="font-size:44px">☆</div><h3>Ainda sem avaliações</h3><p>Comprou essa peça? Seja a primeira a contar como foi.</p></div>';
+  $r("rvb").innerHTML=h;$r("rvf").innerHTML='<button type="button" class="rvbtn" data-rv="new">Escrever avaliação</button>'}
+function thumbs(){$r("rvth").innerHTML=FOTOS.map(function(x,i){return '<div class="rvt"><img src="'+x.u+'" alt="Foto '+(i+1)+'"><button type="button" data-rv="rmf" data-i="'+i+'" aria-label="Remover foto">×</button></div>'}).join("");$r("rvfi").disabled=FOTOS.length>=3}
+function drawForm(){var p=PR,nm="";try{nm=localStorage.getItem("rv_nome")||""}catch(e){}
+  var opt=function(a){return a.map(function(x){return '<option>'+esc(x)+'</option>'}).join("")};
+  var cor=p.k.length?'<label>Cor que comprou<select id="rvc"><option value="">Não informar</option>'+opt(p.k)+'</select></label>':'',tam=p.z.length?'<label>Tamanho<select id="rvz2"><option value="">Não informar</option>'+opt(p.z)+'</select></label>':'';
+  $r("rvb").innerHTML='<p class="rvq">Como foi sua experiência com <b>'+esc(p.n)+'</b>?</p><div class="rvst" role="group" aria-label="Sua nota">'+[1,2,3,4,5].map(function(k){return '<button type="button" data-rv="n" data-n="'+k+'" aria-label="'+k+(k>1?' estrelas':' estrela')+'" class="'+(k<=NOTA?'on':'')+'">★</button>'}).join("")+'<span id="rvnl">'+(LAB[NOTA]||"Toque nas estrelas")+'</span></div>'+
+  '<label>Seu nome<input id="rvn" maxlength="40" autocomplete="given-name" placeholder="Como quer aparecer" value="'+esc(nm)+'"></label>'+((cor||tam)?'<div class="rvrow">'+cor+tam+'</div>':'')+
+  '<label>Comentário (opcional)<textarea id="rvx" maxlength="800" rows="4" placeholder="Conte sobre o caimento, o tecido, o tamanho…"></textarea></label><button type="button" class="rvadd" data-rv="pick">📷 Adicionar fotos (até 3)</button><input type="file" id="rvfi" accept="image/*" multiple hidden><div id="rvth"></div>'+
+  '<input id="rvhp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px"><p class="rvee" id="rvee" role="alert"></p>';
+  $r("rvf").innerHTML='<button type="button" class="rvbtn alt" data-rv="back">Voltar</button><button type="button" class="rvbtn" data-rv="send" id="rvsend">Enviar avaliação</button>';thumbs()}
+function drawDone(){$r("rvb").innerHTML='<div class="rv0"><div style="font-size:44px">💛</div><h3>Obrigada pela avaliação!</h3><p>Ela aparece aqui assim que a loja aprovar.</p></div>';$r("rvf").innerHTML='<button type="button" class="rvbtn" data-rv="close">Fechar</button>'}
+async function shrink(f){try{var bm=await createImageBitmap(f),k=Math.min(1,1000/Math.max(bm.width,bm.height)),c=document.createElement("canvas");c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext("2d").drawImage(bm,0,0,c.width,c.height);
+  return await new Promise(function(r){c.toBlob(r,"image/webp",.82)})}catch(e){return null}}
+async function send(){if(busy)return;var err=$r("rvee"),nome=$r("rvn").value.trim();err.textContent="";
+  if(!NOTA){err.textContent="Toque nas estrelas para dar sua nota.";return}
+  if(nome.length<2){err.textContent="Digite seu nome.";return}
+  if($r("rvhp").value){drawDone();return}
+  busy=true;var b=$r("rvsend");b.disabled=true;b.textContent="Enviando…";
+  try{var urls=[],ext={"image/webp":"webp","image/png":"png","image/jpeg":"jpg"};
+    for(var i=0;i<FOTOS.length;i++){b.textContent="Enviando foto "+(i+1)+" de "+FOTOS.length+"…";var bl=await shrink(FOTOS[i].f);if(!bl||!ext[bl.type])continue;
+      var path=String(PR.id).replace(/[^\w-]/g,"")+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext[bl.type],up=await SB.storage.from("avaliacoes").upload(path,bl,{contentType:bl.type});if(up.error)throw up.error;
+      urls.push(SB.storage.from("avaliacoes").getPublicUrl(path).data.publicUrl)}
+    var v=[];if($r("rvc")&&$r("rvc").value)v.push("Cor: "+$r("rvc").value);if($r("rvz2")&&$r("rvz2").value)v.push("Tamanho: "+$r("rvz2").value);
+    var ins=await SB.from("reviews").insert({product_id:String(PR.id),nome:nome,nota:NOTA,texto:$r("rvx").value.trim()||null,fotos:urls,variacao:v.join(" · ")||null});if(ins.error)throw ins.error;
+    try{localStorage.setItem("rv_nome",nome)}catch(e){}
+    FOTOS.forEach(function(x){URL.revokeObjectURL(x.u)});FOTOS=[];drawDone()}
+  catch(e){err.textContent="Não foi possível enviar agora. Tente de novo em instantes.";b.disabled=false;b.textContent="Enviar avaliação"}
+  busy=false}
+async function openRv(id){PR=byId(id);if(!PR)return;RV=[];FLT="todos";SHOW=6;NOTA=0;FOTOS=[];$r("rvt").textContent=PR.n;$r("rv").hidden=false;document.body.style.overflow="hidden";
+  $r("rvb").innerHTML='<p class="rve">Carregando…</p>';$r("rvf").innerHTML="";var pid=PR.id;
+  try{var r=await SB.from("reviews").select("*").eq("product_id",String(pid)).order("criado_em",{ascending:false}).limit(300);if(r.error)throw r.error;RV=r.data||[]}
+  catch(e){$r("rvb").innerHTML='<p class="rve">Não foi possível carregar as avaliações agora.</p>';return}
+  if(PR&&String(PR.id)===String(pid)&&!$r("rv").hidden)drawList()}
+function closeRv(){$r("rv").hidden=true;document.body.style.overflow="";FOTOS.forEach(function(x){URL.revokeObjectURL(x.u)});FOTOS=[]}
+function zoom(src){var z=document.createElement("div");z.id="rvz";z.innerHTML='<img alt="">';z.firstChild.src=src;z.onclick=function(){z.remove()};document.body.appendChild(z)}
+document.addEventListener("click",function(e){var im=e.target.closest("img[data-rz]");if(im){zoom(im.src);return}
+  var t=e.target.closest("[data-rv]");if(!t){if(e.target.id==="rv")closeRv();return}var a=t.dataset.rv;
+  if(a==="open")openRv(t.dataset.p);else if(a==="close")closeRv();
+  else if(a==="f"){FLT=t.dataset.f;SHOW=6;drawList()}else if(a==="more"){SHOW+=6;drawList()}
+  else if(a==="new"){NOTA=0;FOTOS=[];drawForm()}else if(a==="back")drawList();
+  else if(a==="n"){NOTA=+t.dataset.n;document.querySelectorAll("#rvb .rvst button").forEach(function(b,i){b.classList.toggle("on",i<NOTA)});$r("rvnl").textContent=LAB[NOTA]}
+  else if(a==="pick")$r("rvfi").click();
+  else if(a==="rmf"){var x=FOTOS.splice(+t.dataset.i,1)[0];if(x)URL.revokeObjectURL(x.u);thumbs()}
+  else if(a==="send")send()});
+document.addEventListener("change",function(e){if(e.target.id!=="rvfi")return;[].slice.call(e.target.files).forEach(function(f){if(FOTOS.length<3&&/^image\//.test(f.type))FOTOS.push({f:f,u:URL.createObjectURL(f)})});e.target.value="";thumbs()});
+document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;var z=$r("rvz");if(z)z.remove();else if(!$r("rv").hidden)closeRv()});
 })();
 </script>
 </body>

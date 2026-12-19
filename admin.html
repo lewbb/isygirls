@@ -91,7 +91,7 @@ const SUPA_URL="https://kiaxoqtidartexshsfqf.supabase.co",SUPA_KEY="sb_publishab
 const DEMO=!SUPA_URL,$=s=>document.querySelector(s);
 function fake(){const prod=[["Cropped Rua","Cropped",79.9],["Cropped Zíper","Cropped",84.9],["Cropped Tube","Cropped",69.9],["Body Manga Longa","Body",89.9],["Body Costas Nuas","Body",94.9],["Body Canelado","Body",79.9],["Vestido Curto Basic","Vestido",129.9],["Vestido Midi Slip","Vestido",149.9],["Jaqueta Corta-vento","Jaqueta",179.9],["Jaqueta Bomber","Jaqueta",199.9],["Calça Wide Leg","Calça",159.9],["Calça Cargo","Calça",169.9]].map(([n,c,p],i)=>({id:i+1,n,c,p,d:"",v:["Preto","Branco","Cinza"],t:"",a:1,img:"",s:i%5===4?1:8}));
 const ped=(id,nome,st,tipo,x,q)=>{const p=prod[x],f=tipo==="motoboy"?10:0;return{id,codigo:"EX-"+id,nome,telefone:"",status:st,tipo,frete:f,total:p.p*q+f,criado_em:new Date(Date.now()-id*36e5*5).toISOString(),order_items:[{product_id:p.id,nome:p.n,variacao:"Preto",quantidade:q,preco_unit:p.p}]}};
-const T={products:prod,orders:[ped(1,"Cliente exemplo A","recebido","motoboy",0,2),ped(2,"Cliente exemplo B","pago","retirada",6,1),ped(3,"Cliente exemplo C","entregue","motoboy",10,1)],store_config:[{id:1,w:"5542999435983",i:"https://instagram.com/isygirls__",pix:"",f1:10,f3:null}]};
+const T={products:prod,orders:[ped(1,"Cliente exemplo A","recebido","motoboy",0,2),ped(2,"Cliente exemplo B","pago","retirada",6,1),ped(3,"Cliente exemplo C","entregue","motoboy",10,1)],reviews:[],store_config:[{id:1,w:"5542999435983",i:"https://instagram.com/isygirls__",pix:"",f1:10,f3:null}]};
 const from=t=>{let op="select",d,id,one;const q={select:()=>q,order:()=>q,limit:()=>q,eq:(k,v)=>(id=v,q),single:()=>(one=1,q),maybeSingle:()=>(one=1,q),update:x=>(op="up",d=x,q),insert:x=>(op="in",d={id:Date.now()+Math.random(),...x},q),upsert:x=>(op="up",d=x,id=x.id,q),delete:()=>(op="del",q),
 then:r=>{let l=T[t],out;if(op==="in"){l.push(d);out=d}else if(op==="up")l.filter(x=>x.id===id).forEach(x=>Object.assign(x,d));else if(op==="del")l.splice(l.findIndex(x=>x.id===id),1);else out=one?l.find(x=>id===undefined||x.id===id):[...l];r({data:out,error:null})}};return q};
 let url;return{from,auth:{updateUser:async()=>({}),signOut:async()=>({})},storage:{from:()=>({upload:async(p,f)=>(url=URL.createObjectURL(f),{}),getPublicUrl:()=>({data:{publicUrl:url}})})}}}
@@ -101,7 +101,7 @@ const R=v=>"R$ "+Number(v||0).toFixed(2).replace(".",",");
 const ST={recebido:"Recebido",pago:"Pago",separando:"Separando",enviado:"Enviado",entregue:"Entregue",cancelado:"Cancelado"};
 const TIPO={retirada:"Retirada na loja",motoboy:"Entrega por motoboy"};
 const PAGO=["pago","separando","enviado","entregue"];
-let P=[],O=[],C={},tab="pedidos",FS="todos",FC="Todas",RP="d30",E=null;
+let RVW=[],FR="pend",P=[],O=[],C={},tab="pedidos",FS="todos",FC="Todas",RP="d30",E=null;
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2600)}
 function openM(h){$("#modal").innerHTML=h;$("#ov").classList.add("on")}function closeM(){$("#ov").classList.remove("on")}
 
@@ -114,13 +114,13 @@ $("#lf").onsubmit=async e=>{e.preventDefault();$("#lb").disabled=true;$("#lerr")
   const r=await sb.auth.signInWithPassword({email:$("#le").value,password:$("#lp").value});
   if(r.error||!(await entrar()))$("#lerr").textContent="E-mail ou senha incorretos, ou sem acesso de lojista.";$("#lb").disabled=false};
 async function logout(){await sb.auth.signOut();location.reload()}
-async function load(){const[a,b,c]=await Promise.all([sb.from("products").select("*").order("n"),sb.from("orders").select("*,order_items(*)").order("criado_em",{ascending:false}).limit(500),sb.from("store_config").select("*").eq("id",1).maybeSingle()]);
-  P=a.data||[];O=b.data||[];C=c.data||{}}
+async function load(){const[a,b,c,d]=await Promise.all([sb.from("products").select("*").order("n"),sb.from("orders").select("*,order_items(*)").order("criado_em",{ascending:false}).limit(500),sb.from("store_config").select("*").eq("id",1).maybeSingle(),sb.from("reviews").select("*").order("criado_em",{ascending:false}).limit(500)]);
+  P=a.data||[];O=b.data||[];C=c.data||{};RVW=d.data||[]}
 
 /* ---------- estrutura ---------- */
-function render(){const n=O.filter(o=>o.status==="recebido").length;
-  $("#tabs").innerHTML=[["pedidos","Pedidos"],["produtos","Produtos"],["cats","Categorias"],["visual","Aparência"],["relatorios","Relatórios"],["config","Configurações"]].map(([k,l])=>`<button class="tab" data-a="tab" data-id="${k}" aria-pressed="${tab===k}">${l}${k==="pedidos"&&n?`<i>${n}</i>`:""}</button>`).join("");
-  ({pedidos:vPed,produtos:vProd,cats:vCats,visual:vVis,relatorios:vRel,config:vCfg})[tab]()}
+function render(){const n=O.filter(o=>o.status==="recebido").length,RP2=RVW.filter(x=>!x.aprovada).length;
+  $("#tabs").innerHTML=[["pedidos","Pedidos"],["produtos","Produtos"],["avaliacoes","Avaliações"],["cats","Categorias"],["visual","Aparência"],["relatorios","Relatórios"],["config","Configurações"]].map(([k,l])=>`<button class="tab" data-a="tab" data-id="${k}" aria-pressed="${tab===k}">${l}${k==="pedidos"&&n?`<i>${n}</i>`:k==="avaliacoes"&&RP2?`<i>${RP2}</i>`:""}</button>`).join("");
+  ({pedidos:vPed,produtos:vProd,avaliacoes:vAval,cats:vCats,visual:vVis,relatorios:vRel,config:vCfg})[tab]()}
 
 /* ---------- pedidos ---------- */
 function vPed(){const l=O.filter(o=>FS==="todos"||o.status===FS);
@@ -146,6 +146,21 @@ async function wr(fn,d){let r=await fn(d);if(r.error&&/imgs/i.test(r.error.messa
 function eigDraw(){const b=$("#eig");if(!b)return;
   b.innerHTML=EI.length?`<div class="eig">${EI.map((x,i)=>`<div class="eit"><img class="zm" data-zoom src="${esc(x.u)}" alt="Foto ${i+1}">${i?"":'<b class="pri">Principal</b>'}<div class="eib"><button type="button" class="btn alt sm" data-a="igl" data-id="${i}" ${i?"":"disabled"} aria-label="Mover para antes">◀</button><button type="button" class="btn alt sm" data-a="igr" data-id="${i}" ${i<EI.length-1?"":"disabled"} aria-label="Mover para depois">▶</button><button type="button" class="btn red sm" data-a="igx" data-id="${i}">Remover</button></div></div>`).join("")}</div>`:'<p class="sub">Nenhuma foto ainda.</p>'}
 function igAct(a,i){if(a==="igx")EI.splice(i,1);else{const j=a==="igl"?i-1:i+1;if(j<0||j>=EI.length)return;[EI[i],EI[j]]=[EI[j],EI[i]]}eigDraw()}
+
+/* ---------- avaliações ---------- */
+function vAval(){const pend=RVW.filter(r=>!r.aprovada).length,pub=RVW.length-pend,l=RVW.filter(r=>FR==="todas"||(FR==="pend"?!r.aprovada:r.aprovada));
+  $("#view").innerHTML=`<h2>Avaliações</h2><p class="sub">As avaliações novas só aparecem na loja depois que você publicar.</p>
+  <div class="chips">${[["pend","Aguardando ("+pend+")"],["pub","Publicadas ("+pub+")"],["todas","Todas ("+RVW.length+")"]].map(([k,t])=>`<button class="chip" data-a="rvf" data-id="${k}" aria-pressed="${FR===k}">${t}</button>`).join("")}</div>`+
+  (l.length?l.map(r=>{const p=P.find(x=>String(x.id)===String(r.product_id)),fs=r.fotos||[];
+    return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><b>${esc(p?p.n:"Produto removido")}</b><br><span style="color:#f5a800">${"★".repeat(r.nota)}</span><span class="sub">${"★".repeat(5-r.nota)}</span> · <b>${esc(r.nome)}</b><br><span class="sub">${new Date(r.criado_em).toLocaleString("pt-BR")}${r.variacao?" · "+esc(r.variacao):""}</span></div><span class="badge ${r.aprovada?"pago":"recebido"}">${r.aprovada?"Publicada":"Aguardando"}</span></div>
+    ${r.texto?`<p style="margin-top:8px;white-space:pre-line;overflow-wrap:anywhere">${esc(r.texto)}</p>`:""}${fs.length?`<div class="eig">${fs.map(u=>`<div class="eit"><img class="zm" data-zoom src="${esc(u)}" alt="Foto da avaliação"></div>`).join("")}</div>`:""}
+    ${r.resposta?`<p class="sub" style="margin-top:8px"><b>Sua resposta:</b> ${esc(r.resposta)}</p>`:""}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn sm" data-a="rvok" data-id="${r.id}">${r.aprovada?"Ocultar da loja":"Publicar na loja"}</button><button class="btn alt sm" data-a="rvre" data-id="${r.id}">${r.resposta?"Editar resposta":"Responder"}</button><button class="btn red sm" data-a="rvdel" data-id="${r.id}">Excluir</button></div></div>`}).join(""):`<p class="empty">${FR==="pend"?"Nenhuma avaliação esperando por você.":"Nada por aqui ainda."}</p>`)}
+async function rvAct(a,id){const r=RVW.find(x=>String(x.id)===String(id));if(!r)return;
+  if(a==="rvok"){const v=!r.aprovada,x=await sb.from("reviews").update({aprovada:v}).eq("id",r.id);if(x.error)return toast("Não foi possível alterar.");r.aprovada=v;toast(v?"Avaliação publicada na loja.":"Avaliação ocultada da loja.")}
+  else if(a==="rvre"){const t=prompt("Sua resposta (aparece abaixo da avaliação na loja). Deixe vazio para apagar.",r.resposta||"");if(t===null)return;const v=t.trim().slice(0,500)||null,x=await sb.from("reviews").update({resposta:v}).eq("id",r.id);if(x.error)return toast("Não foi possível salvar.");r.resposta=v;toast("Resposta salva.")}
+  else{if(!confirm("Excluir esta avaliação para sempre?"))return;const x=await sb.from("reviews").delete().eq("id",r.id);if(x.error)return toast("Não foi possível excluir.");RVW=RVW.filter(y=>y!==r);toast("Avaliação excluída.")}
+  render()}
 
 /* ---------- cores do produto ---------- */
 const CORES0={"Preto":"#111111","Branco":"#ffffff","Cinza":"#999999","Rosa":"#f48fb1","Vermelho":"#c62828","Azul":"#1e5aa8","Verde":"#2e7d32","Bege":"#d8c3a5","Marrom":"#6d4c41","Amarelo":"#f4c430","Roxo":"#7b1fa2","Lilás":"#c8a2c8","Laranja":"#ef6c00","Vinho":"#6d1a36","Off white":"#f3efe6","Nude":"#e0b9a0","Jeans":"#4a6fa5","Marinho":"#14213d","Verde militar":"#4b5320","Pink":"#e91e63","Dourado":"#c9a227","Prata":"#c0c0c0"};
@@ -356,7 +371,7 @@ document.addEventListener("click",e=>{const zi=e.target.closest("img[data-zoom]"
   if(a==="sair")logout();else if(a==="tab"){tab=id;render()}else if(a==="fst"){FS=id;vPed()}else if(a==="fcat"){FC=id;vProd()}
   else if(a==="ped")openPed(id);else if(a==="st")setSt(id,b.dataset.s);else if(a==="dped")dped(id);else if(a==="x")closeM();
   else if(a==="novo")edit(null);else if(a==="edit")edit(id);else if(a==="dup")dup(id);else if(a==="del")del(id);else if(a==="salvar")salvar();
-  else if(a==="fotos")fotosOpen();else if(a==="fgo")fotosGo();else if(a==="bm"){B[+id].m=b.dataset.m;bdraw()}else if(a==="brm"){B.splice(+id,1);bdraw()}else if(a==="rper"){RP=id;vRel()}else if(a==="rcsv")csv();else if(a==="scfg")scfg();else if(a==="svis")svis();else if(a==="bxa"){bxSync();BXL.push({img:"",l:"",pos:"catalogo"});bxDraw()}else if(a==="bxd"){bxSync();BXL.splice(+id,1);bxDraw()}else if(a==="slj"){localStorage.setItem("loja",$("#lj").value.trim());vVis()}else if(a==="pvm"){PM=id;previa()}else if(a==="sorig"){$("#x_"+id).value="";$("#m_"+id).src=DEF[id];previa()}else if(["cadd","cup","cren","cdel"].includes(a))catAct(a,+id||0);else if(a==="igl"||a==="igr"||a==="igx")igAct(a,+id);else if(a==="senha")senha();else if(a==="ecpick")ecpOpen();else if(a==="ecpf")ecpLoad(+id);else if(a==="ecor")ecTog(id);else if(a==="ecadd")ecAdd();else if(a==="ecdel")ecDel(id)});
+  else if(a==="fotos")fotosOpen();else if(a==="fgo")fotosGo();else if(a==="bm"){B[+id].m=b.dataset.m;bdraw()}else if(a==="brm"){B.splice(+id,1);bdraw()}else if(a==="rper"){RP=id;vRel()}else if(a==="rcsv")csv();else if(a==="scfg")scfg();else if(a==="svis")svis();else if(a==="bxa"){bxSync();BXL.push({img:"",l:"",pos:"catalogo"});bxDraw()}else if(a==="bxd"){bxSync();BXL.splice(+id,1);bxDraw()}else if(a==="slj"){localStorage.setItem("loja",$("#lj").value.trim());vVis()}else if(a==="pvm"){PM=id;previa()}else if(a==="sorig"){$("#x_"+id).value="";$("#m_"+id).src=DEF[id];previa()}else if(["cadd","cup","cren","cdel"].includes(a))catAct(a,+id||0);else if(a==="igl"||a==="igr"||a==="igx")igAct(a,+id);else if(a==="senha")senha();else if(a==="rvf"){FR=id;vAval()}else if(a==="rvok"||a==="rvre"||a==="rvdel")rvAct(a,id);else if(a==="ecpick")ecpOpen();else if(a==="ecpf")ecpLoad(+id);else if(a==="ecor")ecTog(id);else if(a==="ecadd")ecAdd();else if(a==="ecdel")ecDel(id)});
 /* ---------- ampliar foto ---------- */
 let LZ=0;const LW=["","min(200vw,2400px)","min(350vw,4200px)"];
 function lbApply(){const i=$("#lbi");if(LZ===0){i.style.width="";i.style.maxWidth="95vw";i.style.maxHeight="88vh"}else{i.style.width=LW[LZ];i.style.maxWidth="none";i.style.maxHeight="none"}i.style.cursor=LZ>=2?"zoom-out":"zoom-in"}
