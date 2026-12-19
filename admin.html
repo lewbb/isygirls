@@ -59,6 +59,15 @@ table{width:100%;border-collapse:collapse;font-size:.92rem}td,th{padding:7px 4px
 .lb{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.94);display:none;overflow:auto;padding:60px 12px 12px}.lb.on{display:flex}.lb img{margin:auto;display:block}
 .lbt{position:fixed;top:12px;right:12px;display:flex;gap:8px;z-index:71}.lbt button{width:44px;height:44px;border-radius:50%;background:#fff;color:#000;font-size:1.5rem}
 .eig{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}.eit{position:relative}.eit img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px;display:block;background:var(--panel2)}.eit .pri{position:absolute;left:4px;top:4px;background:var(--sand);color:#000;font-size:.7rem;padding:1px 6px;border-radius:2px}.eib{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap}.eib .btn{flex:1;padding:4px 6px;font-size:.8rem}.eib .btn:disabled{opacity:.3;cursor:default}
+.cores{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px;margin-top:6px}
+.cr{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 2px 6px;border:1px solid var(--line);border-radius:8px;font-size:.74rem;color:var(--muted);text-align:center;line-height:1.1}
+.cr i{width:34px;height:34px;border-radius:50%;border:1px solid #888;background:var(--sw);display:grid;place-items:center}
+.cr i::after{content:"\2713";color:#fff;mix-blend-mode:difference;font-style:normal;font-weight:700;opacity:0}
+.cr[aria-pressed=true]{border-color:var(--ink);color:var(--ink);font-weight:700}
+.cr[aria-pressed=true] i{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}.cr[aria-pressed=true] i::after{opacity:1}
+.crx{position:absolute;top:-4px;right:-2px;width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:.9rem;line-height:1}
+summary{cursor:pointer;margin-top:10px;font-size:.9rem;color:var(--muted)}
+.mini{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}.mini i{width:14px;height:14px;border-radius:50%;border:1px solid #888;background:var(--sw)}
 </style>
 </head>
 <body>
@@ -138,20 +147,62 @@ function eigDraw(){const b=$("#eig");if(!b)return;
   b.innerHTML=EI.length?`<div class="eig">${EI.map((x,i)=>`<div class="eit"><img class="zm" data-zoom src="${esc(x.u)}" alt="Foto ${i+1}">${i?"":'<b class="pri">Principal</b>'}<div class="eib"><button type="button" class="btn alt sm" data-a="igl" data-id="${i}" ${i?"":"disabled"} aria-label="Mover para antes">◀</button><button type="button" class="btn alt sm" data-a="igr" data-id="${i}" ${i<EI.length-1?"":"disabled"} aria-label="Mover para depois">▶</button><button type="button" class="btn red sm" data-a="igx" data-id="${i}">Remover</button></div></div>`).join("")}</div>`:'<p class="sub">Nenhuma foto ainda.</p>'}
 function igAct(a,i){if(a==="igx")EI.splice(i,1);else{const j=a==="igl"?i-1:i+1;if(j<0||j>=EI.length)return;[EI[i],EI[j]]=[EI[j],EI[i]]}eigDraw()}
 
+/* ---------- cores do produto ---------- */
+const CORES0={"Preto":"#111111","Branco":"#ffffff","Cinza":"#999999","Rosa":"#f48fb1","Vermelho":"#c62828","Azul":"#1e5aa8","Verde":"#2e7d32","Bege":"#d8c3a5","Marrom":"#6d4c41","Amarelo":"#f4c430","Roxo":"#7b1fa2","Lilás":"#c8a2c8","Laranja":"#ef6c00","Vinho":"#6d1a36","Off white":"#f3efe6","Nude":"#e0b9a0","Jeans":"#4a6fa5","Marinho":"#14213d","Verde militar":"#4b5320","Pink":"#e91e63","Dourado":"#c9a227","Prata":"#c0c0c0"};
+let EC=[];
+const cust=()=>(C.cfg||{}).cores||{},paleta=()=>({...CORES0,...cust()}),eqc=(a,b)=>String(a).toLowerCase()===String(b).toLowerCase();
+const hexOf=n=>{const p=paleta(),k=Object.keys(p).find(x=>eqc(x,n));return k?p[k]:"#cccccc"};
+function ecDraw(){const b=$("#ecs");if(!b)return;const nomes=Object.keys(paleta());EC.forEach(c=>{if(!nomes.some(n=>eqc(n,c)))nomes.push(c)});
+  b.innerHTML=nomes.map(n=>`<div style="position:relative"><button type="button" class="cr" style="width:100%;--sw:${hexOf(n)}" data-a="ecor" data-id="${esc(n)}" aria-pressed="${EC.some(c=>eqc(c,n))}"><i></i>${esc(n)}</button>${cust()[n]?`<button type="button" class="crx" data-a="ecdel" data-id="${esc(n)}" aria-label="Excluir a cor ${esc(n)} da paleta">×</button>`:""}</div>`).join("");
+  $("#ev").value=EC.join(", ")}
+function ecTog(n){const i=EC.findIndex(c=>eqc(c,n));if(i>=0)EC.splice(i,1);else EC.push(n);ecDraw()}
+async function ecAdd(){const n=$("#ecn").value.replace(/[,|]/g," ").replace(/\s+/g," ").trim(),h=$("#ech").value;if(!n)return toast("Digite o nome da cor.");
+  const nome=n[0].toUpperCase()+n.slice(1);
+  if(Object.keys(paleta()).some(k=>eqc(k,nome))){if(!EC.some(c=>eqc(c,nome)))EC.push(nome);$("#ecn").value="";ecDraw();return toast("Essa cor já existe. Já marquei para você.")}
+  if(!await gravar({cores:{...cust(),[nome]:h}}))return;EC.push(nome);$("#ecn").value="";ecDraw();toast("Cor criada e marcada. Ela fica disponível em todos os produtos.")}
+async function ecDel(n){if(!confirm(`Excluir a cor "${n}" da paleta? Produtos que já usam essa cor ficam com a bolinha cinza na loja.`))return;const c={...cust()};delete c[n];if(!await gravar({cores:c}))return;EC=EC.filter(x=>!eqc(x,n));ecDraw()}
+
+/* conta-gotas: pega a cor direto da foto */
+let ECI=0,ECA="";
+function ecDist(a,b){return Math.hypot(...[1,3,5].map(i=>parseInt(a.substr(i,2),16)-parseInt(b.substr(i,2),16)))}
+function ecName(h){const v=[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255),mx=Math.max(...v),mn=Math.min(...v),l=(mx+mn)/2,d=mx-mn,s=d?d/(1-Math.abs(2*l-1)):0;let H=0;
+  if(d){H=mx===v[0]?((v[1]-v[2])/d)%6:mx===v[1]?(v[2]-v[0])/d+2:(v[0]-v[1])/d+4;H=(H*60+360)%360}
+  if(l<.1)return"Preto";if(l>.94&&s<.5)return"Branco";if(s<.12)return l>.8?"Cinza claro":l<.3?"Grafite":"Cinza";
+  const t=l>.78?" claro":l<.28?" escuro":"";let n;
+  if(H<15||H>=345)n=l>.7?"Rosa claro":"Vermelho"+t;else if(H<65&&s<.5&&l>.6)n="Bege";else if(H<40)n=l<.4?"Marrom":"Laranja"+t;else if(H<65)n="Amarelo"+t;else if(H<165)n="Verde"+t;else if(H<200)n="Verde água"+t;else if(H<255)n="Azul"+t;else if(H<290)n="Roxo"+t;else n=(l>.6?"Rosa":"Pink")+t;return n}
+function ecpOpen(){if(!EI.length)return toast("Adicione uma foto do produto primeiro.");$("#ecp").hidden=false;ecpLoad(Math.min(ECI,EI.length-1))}
+function ecpLoad(i){ECI=i;const w=$("#ecp");
+  w.innerHTML=`${EI.length>1?`<div class="eig" style="grid-template-columns:repeat(auto-fill,minmax(56px,1fr))">${EI.map((x,k)=>`<button type="button" data-a="ecpf" data-id="${k}" style="outline:${k===i?"3px solid var(--ink)":"0"};outline-offset:2px"><img src="${esc(x.u)}" alt="Foto ${k+1}" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px;display:block"></button>`).join("")}</div>`:""}<p class="sub" style="margin:8px 0 4px">Toque (ou arraste o dedo) na parte da peça que tem a cor.</p><div style="position:relative;display:inline-block;max-width:100%;line-height:0"><canvas id="ecc" style="max-width:100%;max-height:55vh;touch-action:none;cursor:crosshair;border-radius:6px"></canvas><span id="ecm" hidden style="position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #000;pointer-events:none"></span></div><div id="ecr" style="margin-top:8px;font-size:.9rem"></div>`;
+  const im=new Image(),u=EI[i].u;im.crossOrigin="anonymous";
+  im.onload=()=>{const c=$("#ecc");if(!c)return;const k=Math.min(1,900/Math.max(im.naturalWidth,im.naturalHeight));c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext("2d",{willReadFrequently:true}).drawImage(im,0,0,c.width,c.height);ecpBind(c)};
+  im.onerror=()=>toast("Não foi possível abrir esta foto.");im.src=u.startsWith("blob:")?u:u+(u.includes("?")?"&":"?")+"cors=1"}
+function ecpBind(c){const x=c.getContext("2d",{willReadFrequently:true});
+  const pick=e=>{const r=c.getBoundingClientRect(),px=Math.max(0,Math.min(c.width-1,Math.round((e.clientX-r.left)/r.width*c.width))),py=Math.max(0,Math.min(c.height-1,Math.round((e.clientY-r.top)/r.height*c.height)));let d;
+    try{d=x.getImageData(Math.max(0,px-2),Math.max(0,py-2),5,5).data}catch(err){return toast("Esta foto não deixa pegar a cor. Escolha a foto de novo no campo Fotos.")}
+    let R=0,G=0,B=0,n=0;for(let i=0;i<d.length;i+=4){if(d[i+3]<10)continue;R+=d[i];G+=d[i+1];B+=d[i+2];n++}if(!n)return;
+    const h="#"+[R,G,B].map(v=>Math.round(v/n).toString(16).padStart(2,"0")).join("");$("#ech").value=h;
+    const m=$("#ecm");m.hidden=false;m.style.left=(e.clientX-r.left)+"px";m.style.top=(e.clientY-r.top)+"px";
+    const pal=paleta(),per=Object.keys(pal).find(k=>ecDist(pal[k],h)<22);let msg;
+    if(per){msg=`É praticamente a cor <b>${esc(per)}</b> da lista. Pode só marcar ela lá em cima.`;if(!$("#ecn").value||$("#ecn").value===ECA){$("#ecn").value="";ECA=""}}
+    else{let nm=ecName(h),b=nm,k=2;while(Object.keys(pal).some(q=>eqc(q,nm)))nm=b+" "+k++;if(!$("#ecn").value||$("#ecn").value===ECA){$("#ecn").value=nm;ECA=nm}msg="Ajuste o nome se quiser e toque em <b>Adicionar</b>."}
+    $("#ecr").innerHTML=`<span style="display:inline-block;width:20px;height:20px;border-radius:50%;background:${h};border:1px solid #888;vertical-align:middle"></span> <b>${h.toUpperCase()}</b> · ${msg}`};
+  let dn=0;c.onpointerdown=e=>{dn=1;c.setPointerCapture(e.pointerId);pick(e)};c.onpointermove=e=>{if(dn)pick(e)};c.onpointerup=()=>dn=0}
+
 /* ---------- produtos ---------- */
 function vProd(){const cats=["Todas",...new Set(P.map(p=>p.c))],l=P.filter(p=>FC==="Todas"||p.c===FC);
   $("#view").innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>Produtos</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" data-a="fotos">Enviar várias fotos</button><button class="btn" data-a="novo">Novo produto</button></div></div>
   <div class="chips">${cats.map(c=>`<button class="chip" data-a="fcat" data-id="${esc(c)}" aria-pressed="${FC===c}">${esc(c)}</button>`).join("")}</div>
-  <div class="grid">${l.map(p=>`<div class="card prod ${p.a===0?"off":""}">${p.img?`<img class="zm" data-zoom src="${esc(p.img)}" alt="">`:`<div class="noimg">${esc(p.n[0])}</div>`}<div class="b"><b>${esc(p.n)}</b><p>${R(p.p)} · ${p.s==null?"sem controle":"estoque "+p.s}${(p.imgs||[]).length>1?" · "+p.imgs.length+" fotos":""}${p.a===0?" · oculto":""}</p>
+  <div class="grid">${l.map(p=>`<div class="card prod ${p.a===0?"off":""}">${p.img?`<img class="zm" data-zoom src="${esc(p.img)}" alt="">`:`<div class="noimg">${esc(p.n[0])}</div>`}<div class="b"><b>${esc(p.n)}</b><p>${R(p.p)} · ${p.s==null?"sem controle":"estoque "+p.s}${(p.imgs||[]).length>1?" · "+p.imgs.length+" fotos":""}${p.a===0?" · oculto":""}</p><div class="mini">${(p.v||[]).map(c=>`<i title="${esc(c)}" style="--sw:${hexOf(c)}"></i>`).join("")}</div>
   <div class="ac"><button class="btn alt sm" data-a="edit" data-id="${p.id}">Editar</button><button class="btn alt sm" data-a="dup" data-id="${p.id}">Duplicar</button><button class="btn alt sm" data-a="del" data-id="${p.id}">Excluir</button></div></div></div>`).join("")||'<p class="empty">Nenhum produto.</p>'}</div>`}
 function edit(id){E=id?P.find(x=>x.id===id):{n:"",c:"",p:"",d:"",v:["Preto","Branco","Cinza"],t:"",a:1,img:"",imgs:[],s:null};EI=(E.imgs&&E.imgs.length?E.imgs:(E.img?[E.img]:[])).map(u=>({u}));
   openM(`<div class="mh"><h3>${id?"Editar produto":"Novo produto"}</h3><button data-a="x" aria-label="Fechar">×</button></div><div class="mb">
   <label>Nome<input id="en" value="${esc(E.n)}"></label><div class="row"><label>Categoria<select id="ec">${[...new Set([...cats(),E.c].filter(Boolean))].map(c=>`<option ${c===E.c?"selected":""}>${esc(c)}</option>`).join("")}</select></label><label>Preço (R$)<input id="ep" type="number" step="0.01" min="0" value="${esc(E.p)}"></label></div><div class="row"><label>Preço antigo (opcional, mostra % OFF)<input id="eo" type="number" step="0.01" min="0" value="${esc(E.o||"")}"></label><label>Tamanhos (ex.: P, M, G)<input id="ez" value="${esc(E.z||"")}"></label></div>
-  <label>Descrição<textarea id="ed">${esc(E.d)}</textarea></label><label>Cores, separadas por vírgula<input id="ev" value="${esc((E.v||[]).join(", "))}"></label>
+  <label>Descrição<textarea id="ed">${esc(E.d)}</textarea></label><label>Cores (toque nas bolinhas para marcar)</label><input type="hidden" id="ev" value="${esc((E.v||[]).join(", "))}"><div class="cores" id="ecs"></div>
+  <details><summary>+ Criar uma cor que não está na lista</summary><button type="button" class="btn alt sm" data-a="ecpick" style="margin-top:8px">🎯 Pegar a cor da foto</button><div id="ecp" hidden style="margin-top:8px"></div><div style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="ecn" placeholder="Nome (ex.: Verde água)" maxlength="24"><input id="ech" type="color" value="#7fd1ae" style="width:56px;height:42px;padding:2px;flex:none" aria-label="Escolher a cor"><button type="button" class="btn sm" data-a="ecadd" style="flex:none">Adicionar</button></div></details>
   <div class="row"><label>Selo (opcional)<select id="et">${["","Novo","Mais vendido","Última peça"].map(o=>`<option value="${o}" ${E.t===o?"selected":""}>${o||"Nenhum"}</option>`).join("")}</select></label><label>Estoque (vazio = sem controle)<input id="es" type="number" min="0" value="${E.s==null?"":E.s}"></label></div>
   <label>Visível na loja<select id="ea"><option value="1" ${E.a!==0?"selected":""}>Sim</option><option value="0" ${E.a===0?"selected":""}>Não</option></select></label>
   <label>Fotos (pode escolher várias de uma vez)<input id="ef" type="file" accept="image/*" multiple></label><p class="sub" style="margin-top:4px">A primeira foto é a principal, a que aparece na vitrine. Use ◀ ▶ para mudar a ordem. Toque na foto para ampliar.</p><div id="eig"></div>
-  <div class="acts"><button class="btn" data-a="salvar" id="sv">Salvar</button><button class="btn alt" data-a="x">Cancelar</button></div></div>`);eigDraw();
+  <div class="acts"><button class="btn" data-a="salvar" id="sv">Salvar</button><button class="btn alt" data-a="x">Cancelar</button></div></div>`);eigDraw();EC=(E.v||[]).slice();ecDraw();
   $("#ef").onchange=e=>{[...e.target.files].forEach(f=>EI.push({f,u:URL.createObjectURL(f)}));e.target.value="";eigDraw()}}
 async function salvar(){const n=$("#en").value.trim();if(!n)return toast("Informe o nome.");$("#sv").disabled=true;
   const d={n,c:$("#ec").value.trim()||"Outros",p:parseFloat($("#ep").value)||0,o:parseFloat($("#eo").value)||null,z:$("#ez").value.trim(),d:$("#ed").value.trim(),v:$("#ev").value.split(",").map(x=>x.trim()).filter(Boolean),t:$("#et").value.trim(),a:+$("#ea").value,s:$("#es").value===""?null:parseInt($("#es").value,10)};NOIMGS=0;
@@ -305,7 +356,7 @@ document.addEventListener("click",e=>{const zi=e.target.closest("img[data-zoom]"
   if(a==="sair")logout();else if(a==="tab"){tab=id;render()}else if(a==="fst"){FS=id;vPed()}else if(a==="fcat"){FC=id;vProd()}
   else if(a==="ped")openPed(id);else if(a==="st")setSt(id,b.dataset.s);else if(a==="dped")dped(id);else if(a==="x")closeM();
   else if(a==="novo")edit(null);else if(a==="edit")edit(id);else if(a==="dup")dup(id);else if(a==="del")del(id);else if(a==="salvar")salvar();
-  else if(a==="fotos")fotosOpen();else if(a==="fgo")fotosGo();else if(a==="bm"){B[+id].m=b.dataset.m;bdraw()}else if(a==="brm"){B.splice(+id,1);bdraw()}else if(a==="rper"){RP=id;vRel()}else if(a==="rcsv")csv();else if(a==="scfg")scfg();else if(a==="svis")svis();else if(a==="bxa"){bxSync();BXL.push({img:"",l:"",pos:"catalogo"});bxDraw()}else if(a==="bxd"){bxSync();BXL.splice(+id,1);bxDraw()}else if(a==="slj"){localStorage.setItem("loja",$("#lj").value.trim());vVis()}else if(a==="pvm"){PM=id;previa()}else if(a==="sorig"){$("#x_"+id).value="";$("#m_"+id).src=DEF[id];previa()}else if(["cadd","cup","cren","cdel"].includes(a))catAct(a,+id||0);else if(a==="igl"||a==="igr"||a==="igx")igAct(a,+id);else if(a==="senha")senha()});
+  else if(a==="fotos")fotosOpen();else if(a==="fgo")fotosGo();else if(a==="bm"){B[+id].m=b.dataset.m;bdraw()}else if(a==="brm"){B.splice(+id,1);bdraw()}else if(a==="rper"){RP=id;vRel()}else if(a==="rcsv")csv();else if(a==="scfg")scfg();else if(a==="svis")svis();else if(a==="bxa"){bxSync();BXL.push({img:"",l:"",pos:"catalogo"});bxDraw()}else if(a==="bxd"){bxSync();BXL.splice(+id,1);bxDraw()}else if(a==="slj"){localStorage.setItem("loja",$("#lj").value.trim());vVis()}else if(a==="pvm"){PM=id;previa()}else if(a==="sorig"){$("#x_"+id).value="";$("#m_"+id).src=DEF[id];previa()}else if(["cadd","cup","cren","cdel"].includes(a))catAct(a,+id||0);else if(a==="igl"||a==="igr"||a==="igx")igAct(a,+id);else if(a==="senha")senha();else if(a==="ecpick")ecpOpen();else if(a==="ecpf")ecpLoad(+id);else if(a==="ecor")ecTog(id);else if(a==="ecadd")ecAdd();else if(a==="ecdel")ecDel(id)});
 /* ---------- ampliar foto ---------- */
 let LZ=0;const LW=["","min(200vw,2400px)","min(350vw,4200px)"];
 function lbApply(){const i=$("#lbi");if(LZ===0){i.style.width="";i.style.maxWidth="95vw";i.style.maxHeight="88vh"}else{i.style.width=LW[LZ];i.style.maxWidth="none";i.style.maxHeight="none"}i.style.cursor=LZ>=2?"zoom-out":"zoom-in"}

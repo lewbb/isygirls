@@ -181,7 +181,7 @@ const SUPA_URL="https://kiaxoqtidartexshsfqf.supabase.co",SUPA_KEY="sb_publishab
 var WA="5542999435983",FRETE=10,GRATIS=null,P=[],CATS=[];
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return"&#"+c.charCodeAt(0)+";"})}
 var PARC=3;
-var CORES={preto:"#111",branco:"#fff",cinza:"#999",rosa:"#f48fb1",vermelho:"#c62828",azul:"#1e5aa8",verde:"#2e7d32",bege:"#d8c3a5",marrom:"#6d4c41",amarelo:"#f4c430",roxo:"#7b1fa2",lilás:"#c8a2c8",laranja:"#ef6c00",vinho:"#6d1a36"};
+var CORES={preto:"#111",branco:"#fff",cinza:"#999",rosa:"#f48fb1",vermelho:"#c62828",azul:"#1e5aa8",verde:"#2e7d32",bege:"#d8c3a5",marrom:"#6d4c41",amarelo:"#f4c430",roxo:"#7b1fa2",lilás:"#c8a2c8",laranja:"#ef6c00",vinho:"#6d1a36","off white":"#f3efe6",nude:"#e0b9a0",jeans:"#4a6fa5",marinho:"#14213d","verde militar":"#4b5320",pink:"#e91e63",dourado:"#c9a227",prata:"#c0c0c0"};
 function cor(n){return CORES[String(n).toLowerCase()]||"#ccc"}
 function load(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
@@ -383,6 +383,7 @@ function aparencia(x){
     if(C.w){WA=C.w.replace(/\D/g,"");$("fw").href=zap("Oi! Vim pelo site.");var w=q('footer a[href*="wa.me"]');w.href="https://wa.me/"+WA;w.textContent=C.w}
     if(C.i)document.querySelectorAll('a[href*="instagram.com"]').forEach(function(l){l.href=C.i});
     if(C.f1!=null)FRETE=+C.f1;GRATIS=C.f3;PARC=x.parc===""||x.parc==null?3:+x.parc;
+    if(x.cores)Object.keys(x.cores).forEach(function(k){CORES[k.toLowerCase()]=x.cores[k]});
     var cs=[];P.forEach(function(p){p.k.forEach(function(k){if(cs.indexOf(k)<0)cs.push(k)})});
     $("cor").innerHTML='<option value="">Todas as cores</option>'+cs.map(function(k){return"<option>"+esc(k)+"</option>"}).join("");
     aparencia(x);render();renderCart();
