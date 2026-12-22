@@ -335,7 +335,18 @@ var SB,CFG={},SV=["recebido","pago","separando","enviado","entregue"],SL={recebi
 function tlv(i,v){v=String(v);return i+String(v.length).padStart(2,"0")+v}
 function crc(s){var c=65535;for(var i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(var j=0;j<8;j++)c=c&32768?((c<<1)^4129)&65535:(c<<1)&65535}return c.toString(16).toUpperCase().padStart(4,"0")}
 function nm(s,n){return s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9 ]/g,"").toUpperCase().slice(0,n)}
-function pixCode(v,id){var s=tlv("00","01")+tlv("26",tlv("00","br.gov.bcb.pix")+tlv("01",CFG.pix))+tlv("52","0000")+tlv("53","986")+tlv("54",v.toFixed(2))+tlv("58","BR")+tlv("59",nm(CFG.nome||"LOJA",25))+tlv("60",nm(CFG.cid||"BRASIL",15))+tlv("62",tlv("05",String(id).replace(/[^A-Za-z0-9]/g,"").slice(0,25)||"***"))+"6304";return s+crc(s)}
+function cpfOk(d){if(/^(\d)\1{10}$/.test(d))return false;for(var n=9;n<11;n++){for(var s=0,i=0;i<n;i++)s+=d[i]*(n+1-i);if((s*10)%11%10!=+d[n])return false}return true}
+function chavePix(k){k=String(k||"").trim();
+  if(k.indexOf("@")>=0||/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(k))return k.replace(/\s/g,"").toLowerCase();
+  var d=k.replace(/\D/g,"");
+  if(!/^[\d\s().+\/-]+$/.test(k))return k.replace(/[\s.\/-]/g,"");
+  if(k[0]==="+")return"+"+d;
+  if(/^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(k)||d.length===14)return d;
+  if(/[()]/.test(k)&&(d.length===10||d.length===11))return"+55"+d;
+  if(d.length===11)return cpfOk(d)||d[2]!=="9"?d:"+55"+d;
+  if((d.length===12||d.length===13)&&d.indexOf("55")===0)return"+"+d;
+  return d}
+function pixCode(v,id){var s=tlv("00","01")+tlv("26",tlv("00","br.gov.bcb.pix")+tlv("01",chavePix(CFG.pix)))+tlv("52","0000")+tlv("53","986")+tlv("54",v.toFixed(2))+tlv("58","BR")+tlv("59",nm(CFG.nome||"LOJA",25))+tlv("60",nm(CFG.cid||"BRASIL",15))+tlv("62",tlv("05",String(id).replace(/[^A-Za-z0-9]/g,"").slice(0,25)||"***"))+"6304";return s+crc(s)}
 function modal(h){var m=$("chk");if(!m){m=document.createElement("div");m.id="chk";m.onclick=function(e){if(e.target===m)m.remove()};document.body.appendChild(m)}m.innerHTML='<div class="pn">'+h+'</div>'}
 function fechar(){var m=$("chk");if(m)m.remove()}
 function zap(t){return"https://wa.me/"+WA+"?text="+encodeURIComponent(t)}
