@@ -134,10 +134,20 @@ function openPed(id){const o=O.find(x=>x.id===id);if(!o)return;const w=String(o.
   <tr><td>Frete</td><td></td><td>${R(o.frete)}</td></tr><tr><td><b>Total</b></td><td></td><td><b>${R(o.total)}</b></td></tr></table>
   <h3 style="font-size:1.2rem;margin-top:14px">Mudar status</h3><div class="chips">${Object.keys(ST).map(s=>`<button class="chip" data-a="st" data-id="${o.id}" data-s="${s}" aria-pressed="${o.status===s}">${ST[s]}</button>`).join("")}</div>
   <div class="acts"><a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/${w}">Chamar no WhatsApp</a><button class="btn red sm" data-a="dped" data-id="${o.id}">Excluir pedido</button></div></div>`)}
-async function baixar(o){for(const i of o.order_items||[]){const p=P.find(x=>x.id===i.product_id);if(p&&p.s!=null){const s=Math.max(0,p.s-i.quantidade);await sb.from("products").update({s}).eq("id",p.id);p.s=s}}
-  await sb.from("orders").update({estoque_baixado:true}).eq("id",o.id);o.estoque_baixado=true}
+const limpa=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function chaveVar(p,txt){let r=" "+limpa(txt).replace(/[^a-z0-9]+/g," ")+" ",c="",t="";const n=x=>" "+limpa(x).replace(/[^a-z0-9]+/g," ").trim()+" ",z=String(p.z||"").split(",").map(x=>x.trim()).filter(Boolean);
+  if((p.v||[]).length){c=[...p.v].sort((a,b)=>b.length-a.length).find(x=>r.includes(n(x)));if(!c)return null;r=r.replace(n(c)," ")}
+  if(z.length){t=z.find(x=>r.includes(n(x)));if(!t)return null}return c+"|"+t}
+async function mover(o,sinal){const f=await sb.from("store_config").select("cfg").eq("id",1).maybeSingle();if(f.error)return null;C.cfg=(f.data||{}).cfg||{};
+  const estq={...(C.cfg.estq||{})},falhas=[];let mudou=false;
+  for(const i of o.order_items||[]){const p=P.find(x=>x.id===i.product_id);if(!p)continue;const m=estq[p.id];let s=p.s;
+    if(m){const k=chaveVar(p,i.variacao);if(k==null){falhas.push(p.n);continue}if(m[k]==null)continue;estq[p.id]={...m,[k]:Math.max(0,m[k]+sinal*i.quantidade)};mudou=true;const v=Object.values(estq[p.id]);s=v.some(x=>x==null)?null:v.reduce((a,b)=>a+b,0)}
+    else if(s!=null)s=Math.max(0,s+sinal*i.quantidade);
+    if(s!==p.s){await sb.from("products").update({s}).eq("id",p.id);p.s=s}}
+  if(mudou&&!await gravar({estq}))return null;
+  await sb.from("orders").update({estoque_baixado:sinal<0}).eq("id",o.id);o.estoque_baixado=sinal<0;return falhas}
 async function setSt(id,s){const o=O.find(x=>x.id===id),r=await sb.from("orders").update({status:s}).eq("id",id);if(r.error)return toast("Não foi possível alterar.");
-  o.status=s;if(PAGO.includes(s)&&!o.estoque_baixado){await baixar(o);toast("Status alterado e estoque atualizado.")}else toast("Status alterado.");openPed(id);render()}
+  o.status=s;const sinal=PAGO.includes(s)&&!o.estoque_baixado?-1:s==="cancelado"&&o.estoque_baixado?1:0;if(sinal){const f=await mover(o,sinal);toast(!f?"Status alterado, mas o estoque não foi atualizado. Confira.":f.length?"Ajuste o estoque à mão: "+f.join(", "):"Status alterado e estoque atualizado.")}else toast("Status alterado.");openPed(id);render()}
 async function dped(id){if(!confirm("Excluir este pedido para sempre?"))return;const r=await sb.from("orders").delete().eq("id",id);if(r.error)return toast("Não foi possível excluir.");O=O.filter(x=>x.id!==id);closeM();render();toast("Pedido excluído.")}
 
 /* ---------- fotos do produto ---------- */
@@ -209,18 +219,27 @@ function vProd(){const cats=["Todas",...new Set(P.map(p=>p.c))],l=P.filter(p=>FC
   <div class="chips">${cats.map(c=>`<button class="chip" data-a="fcat" data-id="${esc(c)}" aria-pressed="${FC===c}">${esc(c)}</button>`).join("")}</div>
   <div class="grid">${l.map(p=>`<div class="card prod ${p.a===0?"off":""}">${p.img?`<img class="zm" data-zoom src="${esc(p.img)}" alt="">`:`<div class="noimg">${esc(p.n[0])}</div>`}<div class="b"><b>${esc(p.n)}</b><p>${R(p.p)} · ${p.s==null?"sem controle":"estoque "+p.s}${(p.imgs||[]).length>1?" · "+p.imgs.length+" fotos":""}${p.a===0?" · oculto":""}</p><div class="mini">${(p.v||[]).map(c=>`<i title="${esc(c)}" style="--sw:${hexOf(c)}"></i>`).join("")}</div>
   <div class="ac"><button class="btn alt sm" data-a="edit" data-id="${p.id}">Editar</button><button class="btn alt sm" data-a="dup" data-id="${p.id}">Duplicar</button><button class="btn alt sm" data-a="del" data-id="${p.id}">Excluir</button></div></div></div>`).join("")||'<p class="empty">Nenhum produto.</p>'}</div>`}
-function edit(id){E=id?P.find(x=>x.id===id):{n:"",c:"",p:"",d:"",v:["Preto","Branco","Cinza"],t:"",a:1,img:"",imgs:[],s:null};EI=(E.imgs&&E.imgs.length?E.imgs:(E.img?[E.img]:[])).map(u=>({u,c:((C.cfg||{}).fotocor||{})[u]||""}));EC=(E.v||[]).slice();
+let EV={};
+function varDraw(){const box=$("#evar");if(!box)return;const l=id=>$(id).value.split(",").map(x=>x.trim()).filter(Boolean),c=l("#ev"),z=l("#ez"),ks=[];
+  if(c.length||z.length)(c.length?c:[""]).forEach(a=>(z.length?z:[""]).forEach(b=>ks.push(a+"|"+b)));
+  const sig=JSON.stringify(ks);if(box.dataset.sig!==sig){box.dataset.sig=sig;box.innerHTML=ks.length?`<label>Estoque por cor e tamanho (vazio = sem controle, 0 = esgotado)</label><div class="row" style="flex-wrap:wrap">${ks.map(k=>`<label>${esc(k.split("|").filter(Boolean).join(" · "))}<input type="number" min="0" data-var="${esc(k)}" value="${EV[k]??""}"></label>`).join("")}</div>`:""}
+  const usa=[...box.querySelectorAll("[data-var]")].some(i=>i.value!=="");$("#es").disabled=usa}
+document.addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.var;if(k!=null)EV[k]=e.target.value===""?null:Math.max(0,parseInt(e.target.value,10)||0);setTimeout(varDraw)});
+document.addEventListener("click",()=>setTimeout(varDraw));
+function edit(id){EV={...((((C.cfg||{}).estq)||{})[id]||{})};E=id?P.find(x=>x.id===id):{n:"",c:"",p:"",d:"",v:["Preto","Branco","Cinza"],t:"",a:1,img:"",imgs:[],s:null};EI=(E.imgs&&E.imgs.length?E.imgs:(E.img?[E.img]:[])).map(u=>({u,c:((C.cfg||{}).fotocor||{})[u]||""}));EC=(E.v||[]).slice();
   openM(`<div class="mh"><h3>${id?"Editar produto":"Novo produto"}</h3><button data-a="x" aria-label="Fechar">×</button></div><div class="mb">
   <label>Nome<input id="en" value="${esc(E.n)}"></label><div class="row"><label>Categoria<select id="ec">${[...new Set([...cats(),E.c].filter(Boolean))].map(c=>`<option ${c===E.c?"selected":""}>${esc(c)}</option>`).join("")}</select></label><label>Preço (R$)<input id="ep" type="number" step="0.01" min="0" value="${esc(E.p)}"></label></div><div class="row"><label>Preço antigo (opcional, mostra % OFF)<input id="eo" type="number" step="0.01" min="0" value="${esc(E.o||"")}"></label><label>Tamanhos (ex.: P, M, G)<input id="ez" value="${esc(E.z||"")}"></label></div>
   <label>Descrição<textarea id="ed">${esc(E.d)}</textarea></label><label>Tecido (ex.: 95% algodão, 5% elastano)<input id="etec" value="${esc((((C.cfg||{}).pecas||{})[id]||{}).tec||"")}"></label><label>Mais detalhes (medidas, caimento, como lavar)<textarea id="edet">${esc((((C.cfg||{}).pecas||{})[id]||{}).det||"")}</textarea></label><label>Cores (toque nas bolinhas para marcar)</label><input type="hidden" id="ev" value="${esc((E.v||[]).join(", "))}"><div class="cores" id="ecs"></div>
   <details><summary>+ Criar uma cor que não está na lista</summary><button type="button" class="btn alt sm" data-a="ecpick" style="margin-top:8px">🎯 Pegar a cor da foto</button><div id="ecp" hidden style="margin-top:8px"></div><div style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="ecn" placeholder="Nome (ex.: Verde água)" maxlength="24"><input id="ech" type="color" value="#7fd1ae" style="width:56px;height:42px;padding:2px;flex:none" aria-label="Escolher a cor"><button type="button" class="btn sm" data-a="ecadd" style="flex:none">Adicionar</button></div></details>
-  <div class="row"><label>Selo (opcional)<select id="et">${["","Novo","Mais vendido","Última peça"].map(o=>`<option value="${o}" ${E.t===o?"selected":""}>${o||"Nenhum"}</option>`).join("")}</select></label><label>Estoque (vazio = sem controle)<input id="es" type="number" min="0" value="${E.s==null?"":E.s}"></label></div>
+  <div class="row"><label>Selo (opcional)<select id="et">${["","Novo","Mais vendido","Última peça"].map(o=>`<option value="${o}" ${E.t===o?"selected":""}>${o||"Nenhum"}</option>`).join("")}</select></label><label>Estoque (vazio = sem controle)<input id="es" type="number" min="0" value="${E.s==null?"":E.s}"></label></div><div id="evar" data-id="${esc(id||"")}"></div>
   <label>Visível na loja<select id="ea"><option value="1" ${E.a!==0?"selected":""}>Sim</option><option value="0" ${E.a===0?"selected":""}>Não</option></select></label>
   <label>Fotos (pode escolher várias de uma vez)<input id="ef" type="file" accept="image/*" multiple></label><p class="sub" style="margin-top:4px">A primeira foto é a principal, a que aparece na vitrine. Use ◀ ▶ para mudar a ordem. Toque na foto para ampliar.</p><div id="eig"></div>
-  <div class="acts"><button class="btn" data-a="salvar" id="sv">Salvar</button><button class="btn alt" data-a="x">Cancelar</button></div></div>`);eigDraw();EC=(E.v||[]).slice();ecDraw();
+  <div class="acts"><button class="btn" data-a="salvar" id="sv">Salvar</button><button class="btn alt" data-a="x">Cancelar</button></div></div>`);eigDraw();EC=(E.v||[]).slice();ecDraw();varDraw();
   $("#ef").onchange=e=>{[...e.target.files].forEach(f=>EI.push({f,u:URL.createObjectURL(f)}));e.target.value="";eigDraw()}}
 async function salvar(){const n=$("#en").value.trim();if(!n)return toast("Informe o nome.");$("#sv").disabled=true;
-  const d={n,c:$("#ec").value.trim()||"Outros",p:parseFloat($("#ep").value)||0,o:parseFloat($("#eo").value)||null,z:$("#ez").value.trim(),d:$("#ed").value.trim(),v:$("#ev").value.split(",").map(x=>x.trim()).filter(Boolean),t:$("#et").value.trim(),a:+$("#ea").value,s:$("#es").value===""?null:parseInt($("#es").value,10)};NOIMGS=0;
+  const d={n,c:$("#ec").value.trim()||"Outros",p:parseFloat($("#ep").value)||0,o:parseFloat($("#eo").value)||null,z:$("#ez").value.trim(),d:$("#ed").value.trim(),v:$("#ev").value.split(",").map(x=>x.trim()).filter(Boolean),t:$("#et").value.trim(),a:+$("#ea").value,s:$("#es").value===""?null:parseInt($("#es").value,10)};NOIMGS=0;varDraw();
+  const vm={};document.querySelectorAll("#evar [data-var]").forEach(i=>vm[i.dataset.var]=i.value===""?null:Math.max(0,parseInt(i.value,10)||0));
+  const vals=Object.values(vm),usaVar=vals.some(x=>x!=null);if(usaVar)d.s=vals.some(x=>x==null)?null:vals.reduce((a,b)=>a+b,0);
   try{const L=[];let bad=0;
   for(let k=0;k<EI.length;k++){const x=EI[k];if(!x.f){x.url=x.u;L.push(x.u);continue}$("#sv").textContent=`Enviando foto ${k+1} de ${EI.length}…`;
     const b=await comp(x.f);if(!b){bad++;continue}
@@ -228,10 +247,12 @@ async function salvar(){const n=$("#en").value.trim();if(!n)return toast("Inform
     x.url=sb.storage.from("produtos").getPublicUrl(p).data.publicUrl;L.push(x.url)}
   d.img=L[0]||"";d.imgs=L;
   const r=await wr(z=>E.id?sb.from("products").update(z).eq("id",E.id):sb.from("products").insert(z).select().single(),d);if(r.error)throw r.error;
+  if(E.id){const k=await sb.from("products").select("id,s").eq("id",E.id).maybeSingle();if(k.data&&k.data.s!==d.s)alert("O banco não gravou o estoque do produto. Saia do painel, entre de novo e tente outra vez.")}
   const pid=E.id||(r.data||{}).id,iv=(C.cfg||{}).pecas||{},info={...iv},tec=$("#etec").value.trim(),det=$("#edet").value.trim();if(pid){if(tec||det)info[pid]={tec,det};else delete info[pid]}
+  const ea=(C.cfg||{}).estq||{},estq={...ea};if(pid){if(usaVar)estq[pid]=vm;else delete estq[pid]}
   const antes=(C.cfg||{}).fotocor||{},fc={...antes};EI.forEach(x=>{if(!x.url)return;if(x.c&&d.v.includes(x.c))fc[x.url]=x.c;else delete fc[x.url]});
-  const semCor=(JSON.stringify(fc)!==JSON.stringify(antes)||JSON.stringify(info)!==JSON.stringify(iv))&&!await gravar({fotocor:fc,pecas:info});
-  await load();closeM();render();toast(semCor?"Produto salvo, mas o tecido, os detalhes ou a cor das fotos não foram salvos. Tente de novo.":NOIMGS&&L.length>1?"Salvou só a foto principal. Falta rodar o SQL das fotos extras no Supabase.":bad?`Produto salvo, mas ${bad} foto(s) não puderam ser enviadas.`:"Produto salvo. Já está na loja.")}catch(e){toast("Não foi possível salvar.");$("#sv").disabled=false;$("#sv").textContent="Salvar"}}
+  const semCor=(JSON.stringify(fc)!==JSON.stringify(antes)||JSON.stringify(info)!==JSON.stringify(iv)||JSON.stringify(estq)!==JSON.stringify(ea))&&!await gravar({fotocor:fc,pecas:info,estq});
+  await load();closeM();render();toast(semCor?"Produto salvo, mas o estoque por cor, o tecido, os detalhes ou a cor das fotos não foram salvos. Tente de novo.":NOIMGS&&L.length>1?"Salvou só a foto principal. Falta rodar o SQL das fotos extras no Supabase.":bad?`Produto salvo, mas ${bad} foto(s) não puderam ser enviadas.`:"Produto salvo. Já está na loja.")}catch(e){alert("Erro ao salvar o produto: "+(e&&e.message||e));$("#sv").disabled=false;$("#sv").textContent="Salvar"}}
 async function dup(id){const p=P.find(x=>x.id===id),{id:_,created_at:__,...c}=p;c.n+=" (cópia)";const r=await sb.from("products").insert(c);if(r.error)return toast("Não foi possível duplicar.");await load();render();toast("Produto duplicado.")}
 async function del(id){if(!confirm("Excluir este produto?"))return;const r=await sb.from("products").delete().eq("id",id);if(r.error)return toast("Não foi possível excluir.");await load();render();toast("Produto excluído.")}
 
@@ -297,9 +318,9 @@ async function senha(){const s=$("#cs").value;if(s.length<6)return toast("Use pe
 
 /* ---------- categorias e aparência ---------- */
 const cats=()=>[...new Set([...((C.cfg||{}).cats||["Cropped","Body","Vestido","Jaqueta","Calça"]),...P.map(p=>p.c).filter(Boolean)])];
-async function gravar(novo){const cfg={...(C.cfg||{}),...novo};let r=await sb.from("store_config").update({cfg}).eq("id",1).select();
+async function gravar(novo){const f=await sb.from("store_config").select("cfg").eq("id",1).maybeSingle();if(f.error){alert("Erro ao ler a configuração: "+f.error.message);return false}if(f.data)C.cfg=f.data.cfg||{};const cfg={...(C.cfg||{}),...novo};let r=await sb.from("store_config").update({cfg}).eq("id",1).select();
   if(!r.error&&!r.data.length)r=await sb.from("store_config").insert({id:1,cfg}).select();
-  if(r.error){toast("Não salvou. Rode o arquivo supabase.sql no Supabase.");return false}C.cfg=cfg;return true}
+  if(r.error){alert("Erro ao salvar a configuração: "+r.error.message);return false}C.cfg=cfg;return true}
 function vCats(){$("#view").innerHTML=`<h2>Categorias</h2><div class="card"><label>Nova categoria<input id="nc"></label><div class="acts"><button class="btn" data-a="cadd">Adicionar</button></div></div>`+
   cats().map((c,i)=>`<div class="card"><b>${esc(c)}</b> (${P.filter(p=>p.c===c).length})<div class="ac"><button class="btn alt sm" data-a="cup" data-id="${i}">Subir</button><button class="btn alt sm" data-a="cren" data-id="${i}">Renomear</button><button class="btn alt sm" data-a="cdel" data-id="${i}">Excluir</button></div></div>`).join("")}
 async function catAct(a,i){const l=cats(),c=l[i];let de,para;
